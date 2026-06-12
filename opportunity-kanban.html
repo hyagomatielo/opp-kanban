@@ -1,0 +1,2179 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title data-i18n="appTitle">Opportunity Kanban</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root {
+      --tm-red: #E60012;
+      --tm-dark: #1a1a1a;
+      --tm-gray: #6b6b6b;
+      --tm-bg: #f5f5f7;
+      --tm-card: #ffffff;
+      --tm-border: #e5e5ea;
+      --tm-green: #34c759;
+      --tm-yellow: #ffcc00;
+      --tm-orange: #ff9500;
+      --tm-blue: #007aff;
+      /* theme palette (overridden by JS) */
+      --c0: #007aff;
+      --c1: #ffcc00;
+      --c2: #ff9500;
+      --c3: #34c759;
+      --c4: #E60012;
+      --accent: #E60012;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font-family: 'Segoe UI', -apple-system, sans-serif;
+      background: var(--tm-bg);
+      color: var(--tm-dark);
+      display: flex; flex-direction: column;
+    }
+    .header {
+      background: var(--tm-card);
+      border-bottom: 3px solid var(--tm-red);
+      padding: 12px 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .brand { display: flex; align-items: center; }
+    .brand-mark {
+      width: 36px; height: 36px; background: var(--tm-red);
+      border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+      color: white; font-weight: 700; font-size: 16px; margin-right: 12px;
+    }
+    h1 { margin: 0; font-size: 20px; font-weight: 600; }
+    .subtitle { color: var(--tm-gray); font-size: 12px; margin-top: 2px; }
+    .toolbar { display: flex; gap: 10px; align-items: center; font-size: 13px; }
+    .toolbar input, .toolbar select {
+      padding: 6px 10px; border: 1px solid var(--tm-border);
+      border-radius: 6px; font-size: 13px; background: white;
+    }
+    .toolbar button {
+      padding: 6px 14px; border: 1px solid var(--tm-border);
+      border-radius: 6px; background: white; cursor: pointer;
+      font-size: 13px; font-weight: 500;
+    }
+    .toolbar button:hover { background: var(--tm-bg); }
+    .toolbar .stats { color: var(--tm-gray); font-size: 12px; }
+
+    .board {
+      flex: 1; overflow-x: auto; overflow-y: hidden;
+      padding: 16px; display: flex; gap: 12px;
+    }
+    .col {
+      min-width: 280px; max-width: 280px;
+      background: #ececef; border-radius: 10px;
+      display: flex; flex-direction: column;
+      max-height: 100%;
+    }
+    .col-header {
+      padding: 10px 12px; border-bottom: 1px solid #d8d8dc;
+      display: flex; justify-content: space-between; align-items: center;
+      font-weight: 600; font-size: 13px;
+    }
+    .col-header .stage-cat {
+      width: 8px; height: 8px; border-radius: 50%;
+      display: inline-block; margin-right: 6px;
+    }
+    .col-header .badge {
+      background: white; color: var(--tm-gray);
+      padding: 2px 8px; border-radius: 10px; font-size: 11px;
+      font-weight: 600;
+    }
+    .col-body {
+      flex: 1; overflow-y: auto;
+      padding: 8px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .col-body.drag-over { background: rgba(0,122,255,0.1); }
+
+    .card {
+      background: var(--tm-card); border-radius: 8px;
+      padding: 10px; cursor: grab;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      border-left: 3px solid var(--tm-gray);
+      font-size: 12px;
+    }
+    .card:active { cursor: grabbing; }
+    .card.dragging { opacity: 0.5; }
+    .card.cat-0 { border-left-color: var(--c0); }
+    .card.cat-1 { border-left-color: var(--c1); }
+    .card.cat-2 { border-left-color: var(--c2); }
+    .card.cat-3 { border-left-color: var(--c3); }
+
+    .card .name {
+      font-weight: 600; color: var(--tm-dark);
+      margin-bottom: 4px; line-height: 1.3;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .card .acc { color: var(--tm-gray); font-size: 11px; margin-bottom: 6px; }
+    .card .row { display: flex; justify-content: space-between; align-items: center; }
+    .card .val { font-weight: 600; color: var(--tm-red); }
+    .card .due { color: var(--tm-gray); font-size: 11px; }
+    .card .tag {
+      display: inline-block; font-size: 10px; padding: 1px 6px;
+      border-radius: 8px; background: #f0f0f3; color: var(--tm-gray);
+      margin-top: 4px;
+    }
+    .card .tag.onhold { background: #fff4cc; color: #8a6d00; }
+    .card-actions { display: flex; gap: 4px; margin-top: 6px; }
+    .card-actions button {
+      flex: 1; font-size: 10px; padding: 3px 4px;
+      border: 1px solid var(--tm-border); border-radius: 4px;
+      background: white; cursor: pointer;
+    }
+    .card-actions .btn-win { color: var(--tm-green); border-color: var(--tm-green); }
+    .card-actions .btn-lose { color: var(--tm-red); border-color: var(--tm-red); }
+    .card-actions button:hover { filter: brightness(0.95); }
+
+    .toast {
+      position: fixed; bottom: 20px; right: 20px;
+      background: var(--tm-dark); color: white;
+      padding: 12px 18px; border-radius: 8px; font-size: 13px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      opacity: 0; transition: opacity .25s;
+      z-index: 9999;
+    }
+    .toast.show { opacity: 1; }
+    .toast.error { background: var(--tm-red); }
+
+    .empty {
+      padding: 18px 8px; text-align: center; font-size: 11px;
+      color: var(--tm-gray); font-style: italic;
+    }
+
+    .loading {
+      display: flex; align-items: center; justify-content: center;
+      flex: 1; color: var(--tm-gray); font-size: 14px;
+    }
+
+    /* ===== Hover popup ===== */
+    .hover-pop {
+      position: fixed; z-index: 10000;
+      background: var(--tm-card); color: var(--tm-dark);
+      border: 1px solid var(--tm-border); border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+      padding: 12px 14px; min-width: 280px; max-width: 340px;
+      font-size: 12px; pointer-events: auto;
+      opacity: 0; transform: translateY(4px);
+      transition: opacity .18s, transform .18s;
+    }
+    .hover-pop.show { opacity: 1; transform: translateY(0); }
+    .hover-pop .hp-title {
+      font-weight: 600; font-size: 13px; line-height: 1.3;
+      color: var(--tm-red); cursor: pointer; margin-bottom: 4px;
+    }
+    .hover-pop .hp-title:hover { text-decoration: underline; }
+    .hover-pop .hp-acc { color: var(--tm-gray); font-size: 11px; margin-bottom: 8px; }
+    .hover-pop .hp-grid {
+      display: grid; grid-template-columns: auto 1fr; gap: 4px 10px;
+      font-size: 11.5px;
+    }
+    .hover-pop .hp-grid .k { color: var(--tm-gray); }
+    .hover-pop .hp-grid .v { color: var(--tm-dark); font-weight: 500; }
+    .hover-pop .hp-bar {
+      margin-top: 8px; height: 6px; background: #eee; border-radius: 3px; overflow: hidden;
+    }
+    .hover-pop .hp-bar > div { height: 100%; background: var(--tm-blue); }
+    .hover-pop .hp-foot {
+      margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--tm-border);
+      font-size: 10.5px; color: var(--tm-gray); display: flex; justify-content: space-between;
+    }
+
+    /* ===== Side panel ===== */
+    .side-overlay {
+      position: fixed; inset: 0; background: transparent;
+      z-index: 10500; pointer-events: none;
+    }
+    .side-overlay.open { pointer-events: auto; }
+    .side-panel {
+      position: fixed; top: 0; right: 0; bottom: 0;
+      width: 440px; max-width: 90vw;
+      background: var(--tm-card); border-left: 1px solid var(--tm-border);
+      box-shadow: -8px 0 24px rgba(0,0,0,0.12);
+      transform: translateX(110%); transition: transform .28s ease;
+      z-index: 10600; display: flex; flex-direction: column;
+    }
+    .side-panel.open { transform: translateX(0); }
+    .side-head {
+      padding: 14px 16px; border-bottom: 1px solid var(--tm-border);
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--tm-card);
+    }
+    .side-head h2 {
+      margin: 0; font-size: 15px; font-weight: 600; color: var(--tm-dark);
+      flex: 1; line-height: 1.3; padding-right: 10px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .side-head .ico-btn {
+      width: 32px; height: 32px; border: 1px solid var(--tm-border);
+      background: white; border-radius: 6px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 14px; color: var(--tm-gray); margin-left: 6px;
+    }
+    .side-head .ico-btn:hover { background: var(--tm-bg); color: var(--tm-dark); }
+    .side-body { flex: 1; overflow-y: auto; padding: 16px; font-size: 13px; }
+    .side-body .sec {
+      background: var(--tm-bg); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px;
+    }
+    .side-body .sec h3 {
+      margin: 0 0 8px 0; font-size: 11px; text-transform: uppercase;
+      color: var(--tm-gray); letter-spacing: 0.5px; font-weight: 600;
+    }
+    .side-body .sec .row {
+      display: flex; justify-content: space-between; padding: 4px 0;
+      border-bottom: 1px solid rgba(0,0,0,0.04);
+    }
+    .side-body .sec .row:last-child { border-bottom: none; }
+    .side-body .sec .row .k { color: var(--tm-gray); font-size: 12px; }
+    .side-body .sec .row .v { color: var(--tm-dark); font-weight: 500; font-size: 12px; max-width: 60%; text-align: right; }
+    .side-body .big-val { font-size: 22px; font-weight: 700; color: var(--tm-red); }
+    .side-body .pill {
+      display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 11px;
+      font-weight: 600; background: #f0f0f3; color: var(--tm-gray);
+    }
+    .side-body .pill.s-open { background: #e3f2ff; color: #007aff; }
+    .side-body .pill.s-won { background: #d1f5dd; color: #1a7e2a; }
+    .side-body .pill.s-lost { background: #ffd6d8; color: #a30013; }
+    .side-body .pill.s-hold { background: #fff4cc; color: #8a6d00; }
+    .side-body .prog {
+      height: 8px; background: #e5e5ea; border-radius: 4px; overflow: hidden; margin-top: 6px;
+    }
+    .side-body .prog > div { height: 100%; background: linear-gradient(90deg,#007aff,#34c759); }
+    .side-body .skel { color: var(--tm-gray); font-style: italic; }
+    .side-body a.lnk { color: var(--tm-blue); text-decoration: none; cursor: pointer; }
+    .side-body a.lnk:hover { text-decoration: underline; }
+
+    /* ===== Dashboard ===== */
+    .dashboard {
+      background: linear-gradient(180deg, #f9f9fb 0%, #ffffff 100%);
+      border-bottom: 1px solid var(--tm-border);
+      flex-shrink: 0;
+    }
+    .dash-head {
+      padding: 10px 18px; display: flex; align-items: center; gap: 14px;
+    }
+    .dash-title { font-size: 13px; font-weight: 600; color: var(--tm-dark); display: flex; align-items: center; gap: 8px; flex: 1; }
+    .dash-title .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tm-red); box-shadow: 0 0 0 3px rgba(230,0,18,.15); }
+    .dash-summary { font-size: 11.5px; color: var(--tm-gray); display: flex; gap: 14px; }
+    .dash-summary b { color: var(--tm-dark); font-weight: 700; font-size: 13px; }
+    .dash-toggle {
+      background: transparent; border: none; cursor: pointer;
+      font-size: 14px; color: var(--tm-gray); padding: 4px 8px; border-radius: 4px;
+    }
+    .dash-toggle:hover { background: var(--tm-bg); color: var(--tm-dark); }
+    .dash-body {
+      max-height: 460px; overflow: hidden;
+      transition: max-height .28s ease, padding .28s ease;
+      padding: 4px 18px 16px;
+    }
+    .dashboard.collapsed .dash-body { max-height: 0; padding-top: 0; padding-bottom: 0; }
+    .dashboard.collapsed .dash-summary { display: none; }
+
+    .dash-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+      grid-template-rows: 360px;
+      gap: 14px;
+    }
+    @media (max-width: 1100px) {
+      .dash-grid {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: 320px 320px;
+      }
+    }
+    .tile {
+      background: var(--tm-card);
+      border: 1px solid var(--tm-border);
+      border-radius: 10px;
+      padding: 18px 22px 20px;
+      display: flex; flex-direction: column;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+      overflow: hidden;
+      min-height: 0; min-width: 0;
+    }
+    .tile.line   { grid-column: 1; grid-row: 1; }
+    .tile.donut  { grid-column: 2; grid-row: 1; }
+    @media (max-width: 1100px) {
+      .tile.line  { grid-column: 1; grid-row: 1; }
+      .tile.donut { grid-column: 1; grid-row: 2; }
+    }
+    .tile-h {
+      display: flex; align-items: baseline; justify-content: space-between;
+      gap: 10px; padding-bottom: 10px; margin-bottom: 12px;
+      border-bottom: 1px solid var(--tm-border);
+      flex-shrink: 0;
+      min-width: 0;
+    }
+    .tile-h .t {
+      font-size: 11px; font-weight: 700; color: var(--tm-dark);
+      text-transform: uppercase; letter-spacing: .8px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      flex-shrink: 1;
+    }
+    .tile-h .s {
+      font-size: 11px; color: var(--tm-gray);
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .tile-h .s b { color: var(--tm-dark); font-weight: 700; }
+    .tile-body { flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: stretch; }
+
+    .chart-empty { color: var(--tm-gray); font-style: italic; font-size: 12px; padding: 20px; width: 100%; text-align: center; align-self: center; }
+
+    /* ===== Funnel (horizontal tapered SVG) ===== */
+    .funnel-h {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      width: 100%; height: 100%;
+      gap: 4px;
+    }
+    .fn-row-h {
+      display: grid;
+      gap: 4px;
+    }
+    .fn-cell-label {
+      font-size: 11px; font-weight: 600; color: var(--tm-dark);
+      text-align: center;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      line-height: 1.2;
+    }
+    .fn-cell-meta {
+      font-size: 11px; color: var(--tm-gray);
+      text-align: center; line-height: 1.2;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .fn-cell-meta b { color: var(--tm-dark); font-weight: 700; font-size: 11.5px; }
+    .fn-svg-wrap { position: relative; min-height: 0; }
+    .fn-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+    .fn-svg .fn-trap { transition: opacity .15s; cursor: default; }
+    .fn-svg .fn-trap:hover { opacity: .88; }
+    .fn-overlay {
+      position: absolute; inset: 0;
+      display: grid;
+      pointer-events: none;
+    }
+    .fn-overlay .fn-val {
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-weight: 700; font-size: 12px;
+      text-shadow: 0 1px 2px rgba(0,0,0,.25);
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    /* ===== Donut (status) ===== */
+    .donut-wrap {
+      display: flex; align-items: center; gap: 18px;
+      justify-content: center;
+      width: 100%; height: 100%;
+    }
+    .donut-svg { flex-shrink: 0; }
+    .donut-svg circle.arc { transition: stroke-width .15s, opacity .15s; cursor: pointer; }
+    .donut-svg circle.arc:hover { stroke-width: 30; }
+    .donut-svg circle.arc.active { stroke-width: 32; }
+    .donut-wrap:has(.arc[data-status]:hover) .arc:not(:hover),
+    .donut-wrap:has(.lg-row[data-status]:hover) .arc:not([data-active]) { opacity: .25; }
+    .donut-wrap:has(.arc[data-status]:hover) .lg-row:not([data-active]),
+    .donut-wrap:has(.lg-row[data-status]:hover) .lg-row:not(:hover) { opacity: .35; }
+    .donut-center { font-size: 9px; fill: var(--tm-gray); }
+    .donut-center-val { font-size: 13px; font-weight: 700; fill: var(--tm-dark); }
+    .donut-legend {
+      display: flex; flex-direction: column; gap: 6px;
+      min-width: 0; flex: 1 1 auto;
+      max-width: 220px;
+    }
+    .lg-row {
+      display: grid; grid-template-columns: 14px minmax(0, 1fr) auto;
+      align-items: center; gap: 8px; font-size: 11.5px;
+      padding: 3px 4px; border-radius: 4px;
+      transition: background .15s, opacity .15s, box-shadow .15s;
+      cursor: pointer;
+      position: relative;
+    }
+    .lg-row.active {
+      background: rgba(230, 0, 18, 0.06);
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+    .lg-row.active .lg-name { color: var(--accent); }
+    .lg-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .lg-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+    .lg-name { color: var(--tm-dark); font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .15s; }
+    .lg-val { color: var(--tm-gray); font-size: 10.5px; white-space: nowrap; }
+    .lg-val b { color: var(--tm-dark); font-weight: 700; }
+
+    /* ===== Line/Area chart (month) ===== */
+    .line-wrap { width: 100%; height: 100%; position: relative; }
+    .line-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+    .line-svg .axis { stroke: var(--tm-border); stroke-width: 1; }
+    .line-svg .grid { stroke: #f0f0f3; stroke-width: 1; stroke-dasharray: 2,3; }
+    .line-svg .ax-lbl { font-size: 11px; fill: var(--tm-gray); }
+    .line-svg .ln-area { transition: opacity .2s; }
+    .line-svg .ln-path { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+    .line-svg .ln-guide { stroke: var(--tm-border); stroke-width: 1; stroke-dasharray: 2,3; opacity: 0; transition: opacity .15s; }
+    .line-svg .ln-g:hover .ln-guide,
+    .line-svg .ln-g.active .ln-guide { opacity: .55; stroke-dasharray: none; }
+    .line-svg .ln-hit { fill: transparent; cursor: pointer; }
+    .line-svg .ln-dot { transition: r .15s, fill .15s; pointer-events: none; }
+    .line-svg .ln-g:hover .ln-dot { r: 7; }
+    .line-svg .ln-g.active .ln-dot { r: 7; fill: var(--accent); stroke-width: 2.5; }
+    .line-svg .ln-val { font-size: 11px; font-weight: 700; fill: var(--tm-dark); pointer-events: none; }
+    .line-svg .ln-cnt { font-size: 10px; fill: var(--tm-gray); pointer-events: none; }
+    .line-svg .ln-g.active .ln-val { fill: var(--accent); font-size: 12px; }
+
+    /* Tooltip portal for line chart (appended to <body>) */
+    .ln-tip {
+      position: fixed; z-index: 5000; pointer-events: none;
+      background: var(--tm-card); border: 1px solid var(--tm-border);
+      border-radius: 6px; padding: 6px 10px;
+      font-size: 11.5px; color: var(--tm-dark);
+      box-shadow: 0 4px 12px rgba(0,0,0,.12);
+      opacity: 0; transition: opacity .12s;
+      white-space: nowrap;
+    }
+    .ln-tip.show { opacity: 1; }
+    .ln-tip b { color: var(--tm-dark); font-weight: 700; }
+    .ln-tip .ln-tip-meta { color: var(--tm-gray); font-size: 10.5px; margin-top: 2px; }
+
+    /* ===== Filter pill (dashboard header) ===== */
+    .filter-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--accent); color: white;
+      border: none; border-radius: 999px;
+      padding: 4px 10px 4px 12px;
+      font-size: 11px; font-weight: 600;
+      cursor: pointer; margin-left: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.15);
+      transition: filter .15s, transform .15s;
+    }
+    .filter-pill:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .filter-pill[hidden] { display: none; }
+    .filter-pill .pill-x {
+      display: inline-flex; width: 16px; height: 16px;
+      align-items: center; justify-content: center;
+      border-radius: 50%; background: rgba(255,255,255,.2);
+      font-size: 13px; line-height: 1;
+    }
+
+    /* ===== Theme picker ===== */
+    .ico-edit {
+      background: transparent; border: none; cursor: pointer;
+      width: 28px; height: 28px; border-radius: 6px;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--tm-gray); font-size: 14px;
+      transition: background .15s, color .15s;
+    }
+    .ico-edit:hover { background: var(--tm-bg); color: var(--accent); }
+    .ico-edit svg { width: 15px; height: 15px; }
+
+    .theme-pop {
+      position: absolute; right: 16px; top: 46px;
+      background: var(--tm-card); border: 1px solid var(--tm-border);
+      border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.16);
+      padding: 14px 16px; width: 320px; z-index: 1000;
+      display: none;
+    }
+    .theme-pop.open { display: block; }
+    .theme-pop h3 { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: var(--tm-dark); }
+    .theme-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+    .theme-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 10px; border: 1px solid var(--tm-border);
+      border-radius: 8px; cursor: pointer; transition: all .15s;
+      background: white;
+    }
+    .theme-item:hover { background: var(--tm-bg); }
+    .theme-item.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(230,0,18,.08); }
+    .theme-item .tn { font-size: 12px; font-weight: 600; color: var(--tm-dark); flex: 1; }
+    .theme-item .swatches { display: flex; gap: 3px; }
+    .theme-item .sw { width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.06); }
+    .theme-item .check { color: var(--accent); font-weight: 700; font-size: 14px; opacity: 0; }
+    .theme-item.active .check { opacity: 1; }
+
+    .theme-custom {
+      border-top: 1px dashed var(--tm-border); padding-top: 10px;
+    }
+    .theme-custom-title {
+      font-size: 11.5px; font-weight: 700; color: var(--tm-dark);
+      margin-bottom: 8px; text-transform: uppercase; letter-spacing: .6px;
+    }
+    .custom-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 11.5px; color: var(--tm-gray); }
+    .custom-row label { width: 96px; }
+    .custom-row input[type=color] {
+      width: 36px; height: 26px; border: 1px solid var(--tm-border);
+      border-radius: 5px; cursor: pointer; padding: 1px; background: white;
+    }
+    .custom-row .hex {
+      font-family: 'Consolas', monospace; font-size: 11px;
+      padding: 4px 6px; border: 1px solid var(--tm-border); border-radius: 5px;
+      width: 78px;
+    }
+    .theme-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .theme-actions button {
+      flex: 1; padding: 6px 10px; border-radius: 6px; cursor: pointer;
+      font-size: 12px; font-weight: 600; border: 1px solid var(--tm-border);
+      background: white; color: var(--tm-dark); transition: all .15s;
+    }
+    .theme-actions button.primary { background: var(--accent); color: white; border-color: var(--accent); }
+    .theme-actions button:hover { filter: brightness(.96); }
+    .theme-pop-overlay {
+      position: fixed; inset: 0; z-index: 999; display: none;
+    }
+    .theme-pop-overlay.open { display: block; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <div>
+        <h1 data-i18n="appTitle">Opportunity Kanban</h1>
+        <div class="subtitle" id="subtitle">—</div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <select id="bpfPicker" title="" data-i18n-attr="title:bpfPickerTitle" style="min-width:200px"></select>
+      <select id="yearPicker" title="" data-i18n-attr="title:yearPickerTitle" style="min-width:140px"></select>
+      <input id="search" type="text" data-i18n-attr="placeholder:searchPlaceholder" placeholder="Search by name or account…" />
+      <button id="refresh" type="button"><span data-i18n="refresh">Refresh</span></button>
+      <span class="stats" id="stats">—</span>
+    </div>
+  </div>
+  <section class="dashboard" id="dashboard">
+    <div class="dash-head" style="position:relative">
+      <span class="dash-title"><span class="dot"></span><span data-i18n="dashTitle">Pipeline Distribution</span></span>
+      <span class="dash-summary" id="dashSummary"></span>
+      <button class="filter-pill" id="clearFilters" type="button" hidden>
+        <span id="clearFiltersText">Clear filters</span>
+        <span class="pill-x" aria-hidden="true">×</span>
+      </button>
+      <button class="ico-edit" id="themeBtn" type="button" data-i18n-attr="title:editPalette;aria-label:editPalette" title="Edit color palette" aria-label="Edit palette">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 19l7-7 3 3-7 7-3-3z"/>
+          <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
+          <circle cx="6" cy="6" r="1.2"/>
+        </svg>
+      </button>
+      <button class="dash-toggle" id="dashToggle" type="button" data-i18n-attr="title:collapseExpand" title="Collapse / Expand">▾</button>
+
+      <div class="theme-pop-overlay" id="themePopOverlay"></div>
+      <div class="theme-pop" id="themePop" role="dialog" data-i18n-attr="aria-label:colorPalette" aria-label="Color palette">
+        <h3 data-i18n="colorPalette">Color Palette</h3>
+        <div class="theme-list" id="themeList"></div>
+        <div class="theme-custom">
+          <div class="theme-custom-title" data-i18n="customizeColors">Customize Colors</div>
+          <div class="custom-row"><label data-i18n="slot1">Slot 1</label><input type="color" id="cc0"><input class="hex" id="cc0h" maxlength="7"></div>
+          <div class="custom-row"><label data-i18n="slot2">Slot 2</label><input type="color" id="cc1"><input class="hex" id="cc1h" maxlength="7"></div>
+          <div class="custom-row"><label data-i18n="slot3">Slot 3</label><input type="color" id="cc2"><input class="hex" id="cc2h" maxlength="7"></div>
+          <div class="custom-row"><label data-i18n="slot4">Slot 4</label><input type="color" id="cc3"><input class="hex" id="cc3h" maxlength="7"></div>
+          <div class="custom-row"><label data-i18n="accent">Accent</label><input type="color" id="cc4"><input class="hex" id="cc4h" maxlength="7"></div>
+          <div class="theme-actions">
+            <button id="themeCancel" type="button" data-i18n="cancel">Cancel</button>
+            <button id="themeSave" type="button" class="primary" data-i18n="saveDefault">Save as default</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="dash-body" id="dashBody">
+      <div class="dash-grid">
+        <div class="tile line">
+          <div class="tile-h">
+            <span class="t" data-i18n="tileLine">By Close Month</span>
+            <span class="s" id="tileLineSum"></span>
+          </div>
+          <div class="tile-body" id="tileLine"></div>
+        </div>
+        <div class="tile donut">
+          <div class="tile-h">
+            <span class="t" data-i18n="tileDonut">By Status</span>
+            <span class="s" id="tileDonutSum"></span>
+          </div>
+          <div class="tile-body" id="tileDonut"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div class="board" id="board">
+    <div class="loading" data-i18n="loading">Loading…</div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <!-- Hover popup (preview) -->
+  <div class="hover-pop" id="hoverPop" style="display:none"></div>
+
+  <!-- Side panel (compact view) -->
+  <aside class="side-panel" id="sidePanel" aria-hidden="true">
+    <div class="side-head">
+      <h2 id="spTitle">—</h2>
+      <button class="ico-btn" id="spExpand" data-i18n-attr="title:openRecord" title="Open record">↗</button>
+      <button class="ico-btn" id="spClose"  data-i18n-attr="title:close" title="Close">✕</button>
+    </div>
+    <div class="side-body" id="spBody">
+      <div class="skel" data-i18n="loading">Loading…</div>
+    </div>
+  </aside>
+
+<script>
+(function () {
+  const hasXrm = typeof window.parent !== 'undefined' && window.parent.Xrm && window.parent.Xrm.WebApi;
+  const Xrm = hasXrm ? window.parent.Xrm : null;
+
+  // ===== i18n =====
+  const I18N = {
+    'en-US': {
+      appTitle: 'Opportunity Kanban',
+      subtitle: org => `${org} • Sales Pipeline`,
+      bpfPickerTitle: 'Active business process flow',
+      yearPickerTitle: 'Filter by close year',
+      yearAll: 'All years',
+      searchPlaceholder: 'Search by name or account…',
+      refresh: '↻ Refresh',
+      stats: (a, b) => `${a} of ${b} opportunities`,
+      loading: 'Loading…',
+      loadError: 'Failed to load: ',
+      noBpfTitle: 'No active business process flow found for Opportunity',
+      noBpfHint: 'Activate a BPF targeting Opportunity in this environment.',
+      dashTitle: 'Pipeline Distribution',
+      collapseExpand: 'Collapse / Expand',
+      editPalette: 'Edit color palette',
+      colorPalette: 'Color Palette',
+      customizeColors: 'Customize Colors',
+      slot1: 'Stage 1', slot2: 'Stage 2', slot3: 'Stage 3', slot4: 'Stage 4', accent: 'Accent (line)',
+      cancel: 'Cancel', saveDefault: 'Save as default',
+      paletteSaved: 'Palette saved as default.',
+      tileFunnel: 'Funnel by Stage',
+      tileDonut: 'By Status',
+      tileLine: 'By Close Month',
+      summaryActive: n => `<b>${n}</b> active`,
+      summaryPipeline: v => `<b>${v}</b> pipeline`,
+      summaryOpps: 'opportunities',
+      summaryWithDate: n => `<b>${n}</b> with date`,
+      clearFilters: 'Clear filters',
+      clearLabel: 'Clear',
+      win: 'Win', lose: 'Lose',
+      stWon: 'Won', stLost: 'Lost', stHold: 'On Hold', stOpen: 'Open',
+      open: 'Open', clickToOpen: 'Click to open',
+      hpEstValue: 'Est. Value', hpBudget: 'Budget', hpStage: 'Stage', hpStatus: 'Status',
+      hpCloseDate: 'Close Date', hpTimeframe: 'Timeframe', hpNeed: 'Need',
+      hpDecisionMaker: 'Decision Maker', hpContact: 'Contact', hpProbability: 'Probability',
+      yes: 'Yes', no: 'No',
+      sectionPipelineData: 'Pipeline Data', sectionAccountContact: 'Account & Contact',
+      sectionDescription: 'Description', sectionAudit: 'Audit',
+      account: 'Account', city: 'City', accountPhone: 'Account Phone', website: 'Website',
+      primaryContact: 'Primary Contact', email: 'Email', phone: 'Phone',
+      owner: 'Owner', createdOn: 'Created On', modifiedOn: 'Modified On',
+      closeDateLong: 'Close Date',
+      empty: '— empty —', noData: '— no data —',
+      openRecord: 'Open record', close: 'Close',
+      moveStageError: 'Failed to move stage.',
+      stageMoved: 'Stage updated.',
+      winSuccess: 'Marked as Won.',
+      loseSuccess: 'Marked as Lost.',
+      tfImmediate: 'Immediate', tfThisQuarter: 'This Quarter', tfThisYear: 'This Year', tfUndecided: 'Undecided',
+      needMustHave: 'Must Have', needShould: 'Should Have', needGood: 'Good to Have', needNo: 'No Need',
+      themeDefault: 'D365 Default', themeSales: 'D365 Sales', themeService: 'D365 Customer Service', themeModern: 'Power Platform Modern'
+    },
+    'pt-BR': {
+      appTitle: 'Kanban de Oportunidades',
+      subtitle: org => `${org} • Pipeline de Vendas`,
+      bpfPickerTitle: 'Fluxo de processo de negócio ativo',
+      yearPickerTitle: 'Filtrar por ano de fechamento',
+      yearAll: 'Todos os anos',
+      searchPlaceholder: 'Buscar por nome ou conta…',
+      refresh: '↻ Atualizar',
+      stats: (a, b) => `${a} de ${b} oportunidades`,
+      loading: 'Carregando…',
+      loadError: 'Falha ao carregar: ',
+      noBpfTitle: 'Nenhum fluxo de processo (BPF) ativo para Oportunidade',
+      noBpfHint: 'Ative um BPF que tenha Oportunidade como entidade primária neste ambiente.',
+      dashTitle: 'Distribuição do Pipeline',
+      collapseExpand: 'Recolher / Expandir',
+      editPalette: 'Editar paleta de cores',
+      colorPalette: 'Paleta de Cores',
+      customizeColors: 'Personalizar Cores',
+      slot1: 'Estágio 1', slot2: 'Estágio 2', slot3: 'Estágio 3', slot4: 'Estágio 4', accent: 'Acento (linha)',
+      cancel: 'Cancelar', saveDefault: 'Salvar como padrão',
+      paletteSaved: 'Paleta salva como padrão.',
+      tileFunnel: 'Funil por Etapa',
+      tileDonut: 'Por Status',
+      tileLine: 'Por Mês de Fechamento',
+      summaryActive: n => `<b>${n}</b> ativas`,
+      summaryPipeline: v => `<b>${v}</b> em pipeline`,
+      summaryOpps: 'oportunidades',
+      summaryWithDate: n => `<b>${n}</b> com data`,
+      clearFilters: 'Limpar filtros',
+      clearLabel: 'Limpar',
+      win: 'Ganhar', lose: 'Perder',
+      stWon: 'Ganha', stLost: 'Perdida', stHold: 'Em espera', stOpen: 'Em aberto',
+      open: 'Abrir', clickToOpen: 'Clique para abrir',
+      hpEstValue: 'Valor estimado', hpBudget: 'Orçamento', hpStage: 'Estágio', hpStatus: 'Status',
+      hpCloseDate: 'Fechamento', hpTimeframe: 'Prazo desejado', hpNeed: 'Necessidade',
+      hpDecisionMaker: 'Decisor identificado', hpContact: 'Contato', hpProbability: 'Probabilidade',
+      yes: 'Sim', no: 'Não',
+      sectionPipelineData: 'Dados da Oportunidade', sectionAccountContact: 'Conta & Contato',
+      sectionDescription: 'Descrição', sectionAudit: 'Auditoria',
+      account: 'Conta', city: 'Localidade', accountPhone: 'Telefone conta', website: 'Site',
+      primaryContact: 'Contato primário', email: 'E-mail', phone: 'Telefone',
+      owner: 'Proprietário', createdOn: 'Criado em', modifiedOn: 'Modificado em',
+      closeDateLong: 'Fechamento previsto',
+      empty: '— vazio —', noData: '— sem dados —',
+      openRecord: 'Abrir registro', close: 'Fechar',
+      moveStageError: 'Falha ao mover estágio.',
+      stageMoved: 'Estágio atualizado.',
+      winSuccess: 'Marcada como Ganha.',
+      loseSuccess: 'Marcada como Perdida.',
+      tfImmediate: 'Imediato', tfThisQuarter: 'Este trimestre', tfThisYear: 'Este ano', tfUndecided: 'Indefinido',
+      needMustHave: 'Indispensável', needShould: 'Importante', needGood: 'Desejável', needNo: 'Sem necessidade',
+      themeDefault: 'D365 Padrão', themeSales: 'D365 Sales', themeService: 'D365 Customer Service', themeModern: 'Power Platform Moderno'
+    },
+    'es-ES': {
+      appTitle: 'Kanban de Oportunidades',
+      subtitle: org => `${org} • Canalización de Ventas`,
+      bpfPickerTitle: 'Flujo de proceso de negocio activo',
+      yearPickerTitle: 'Filtrar por año de cierre',
+      yearAll: 'Todos los años',
+      searchPlaceholder: 'Buscar por nombre o cuenta…',
+      refresh: '↻ Actualizar',
+      stats: (a, b) => `${a} de ${b} oportunidades`,
+      loading: 'Cargando…',
+      loadError: 'Error al cargar: ',
+      noBpfTitle: 'No se encontró un flujo de proceso de negocio activo para Oportunidad',
+      noBpfHint: 'Active un BPF cuya entidad principal sea Oportunidad en este entorno.',
+      dashTitle: 'Distribución del Pipeline',
+      collapseExpand: 'Contraer / Expandir',
+      editPalette: 'Editar paleta de colores',
+      colorPalette: 'Paleta de Colores',
+      customizeColors: 'Personalizar Colores',
+      slot1: 'Etapa 1', slot2: 'Etapa 2', slot3: 'Etapa 3', slot4: 'Etapa 4', accent: 'Acento (línea)',
+      cancel: 'Cancelar', saveDefault: 'Guardar como predeterminado',
+      paletteSaved: 'Paleta guardada como predeterminada.',
+      tileFunnel: 'Embudo por Etapa',
+      tileDonut: 'Por Estado',
+      tileLine: 'Por Mes de Cierre',
+      summaryActive: n => `<b>${n}</b> activas`,
+      summaryPipeline: v => `<b>${v}</b> en pipeline`,
+      summaryOpps: 'oportunidades',
+      summaryWithDate: n => `<b>${n}</b> con fecha`,
+      clearFilters: 'Limpiar filtros',
+      clearLabel: 'Limpiar',
+      win: 'Ganar', lose: 'Perder',
+      stWon: 'Ganada', stLost: 'Perdida', stHold: 'En espera', stOpen: 'Abierta',
+      open: 'Abrir', clickToOpen: 'Haga clic para abrir',
+      hpEstValue: 'Valor estimado', hpBudget: 'Presupuesto', hpStage: 'Etapa', hpStatus: 'Estado',
+      hpCloseDate: 'Cierre', hpTimeframe: 'Plazo deseado', hpNeed: 'Necesidad',
+      hpDecisionMaker: 'Decisor identificado', hpContact: 'Contacto', hpProbability: 'Probabilidad',
+      yes: 'Sí', no: 'No',
+      sectionPipelineData: 'Datos de la Oportunidad', sectionAccountContact: 'Cuenta y Contacto',
+      sectionDescription: 'Descripción', sectionAudit: 'Auditoría',
+      account: 'Cuenta', city: 'Localidad', accountPhone: 'Teléfono cuenta', website: 'Sitio web',
+      primaryContact: 'Contacto principal', email: 'Correo', phone: 'Teléfono',
+      owner: 'Propietario', createdOn: 'Creado el', modifiedOn: 'Modificado el',
+      closeDateLong: 'Fecha de cierre prevista',
+      empty: '— vacío —', noData: '— sin datos —',
+      openRecord: 'Abrir registro', close: 'Cerrar',
+      moveStageError: 'Error al mover la etapa.',
+      stageMoved: 'Etapa actualizada.',
+      winSuccess: 'Marcada como Ganada.',
+      loseSuccess: 'Marcada como Perdida.',
+      tfImmediate: 'Inmediato', tfThisQuarter: 'Este trimestre', tfThisYear: 'Este año', tfUndecided: 'Indefinido',
+      needMustHave: 'Indispensable', needShould: 'Importante', needGood: 'Deseable', needNo: 'Sin necesidad',
+      themeDefault: 'D365 Predeterminado', themeSales: 'D365 Sales', themeService: 'D365 Customer Service', themeModern: 'Power Platform Moderno'
+    }
+  };
+  const LCID_MAP = { 1033: 'en-US', 1046: 'pt-BR', 2070: 'pt-BR', 3082: 'es-ES', 1034: 'es-ES' };
+  const userLcid = (() => {
+    try { return Xrm?.Utility?.getGlobalContext?.()?.userSettings?.languageId || 1033; }
+    catch (_) { return 1033; }
+  })();
+  const lang = LCID_MAP[userLcid] || 'en-US';
+  const t = key => (I18N[lang] && I18N[lang][key]) ?? (I18N['en-US'][key] ?? key);
+
+  function applyI18n(root) {
+    (root || document).querySelectorAll('[data-i18n]').forEach(el => {
+      const v = t(el.dataset.i18n);
+      if (typeof v === 'string') el.textContent = v;
+    });
+    (root || document).querySelectorAll('[data-i18n-attr]').forEach(el => {
+      el.dataset.i18nAttr.split(';').forEach(pair => {
+        const [attr, key] = pair.split(':');
+        if (attr && key) el.setAttribute(attr.trim(), t(key.trim()));
+      });
+    });
+  }
+  document.documentElement.setAttribute('lang', lang);
+  applyI18n();
+
+  // ===== Currency / number formatting =====
+  const LOCALE_CURRENCY = { 'pt-BR': 'BRL', 'es-ES': 'EUR', 'en-US': 'USD' };
+  let CURRENCY = LOCALE_CURRENCY[lang] || 'USD';
+  let CURRENCY_SYMBOL = (() => {
+    try { return new Intl.NumberFormat(lang, { style: 'currency', currency: CURRENCY }).formatToParts(0).find(p => p.type === 'currency').value; }
+    catch (_) { return '$'; }
+  })();
+  const NF_CUR = new Intl.NumberFormat(lang, { style: 'currency', currency: CURRENCY, maximumFractionDigits: 0 });
+  function fmt(n) { if (n == null) return NF_CUR.format(0); return NF_CUR.format(Number(n) || 0); }
+  function fmtShort(n) {
+    if (!n) return CURRENCY_SYMBOL + '0';
+    const abs = Math.abs(n);
+    if (abs >= 1e9) return CURRENCY_SYMBOL + (n / 1e9).toFixed(1).replace('.', lang === 'pt-BR' ? ',' : '.') + 'B';
+    if (abs >= 1e6) return CURRENCY_SYMBOL + (n / 1e6).toFixed(1).replace('.', lang === 'pt-BR' ? ',' : '.') + 'M';
+    if (abs >= 1e3) return CURRENCY_SYMBOL + Math.round(n / 1e3) + 'k';
+    return CURRENCY_SYMBOL + n;
+  }
+  function fmtDate(s) {
+    if (!s) return '—';
+    try { return new Date(s).toLocaleDateString(lang); } catch (_) { return '—'; }
+  }
+
+  // ===== State =====
+  let STAGES = [];                  // [{ id, name, cat, closed }]
+  let stageById = {};
+  let bpfList = [];                 // [{ id, name, uniquename }]
+  let currentBpfId = null;
+  let oppStageMap = {};             // { oppId(lc) : activeStageId(lc) } for currentBpfId
+  let oppInstanceMap = {};          // { oppId(lc) : bpfInstanceId(lc) } for currentBpfId
+  let currentBpfEntity = '';        // logical name of BPF entity for currentBpfId
+  let stageAliases = {};            // { unknownStageId(lc) : currentStageId(lc) } resolved by stage name
+  let filterYear = (() => { try { return localStorage.getItem('oppkanban_year') || ''; } catch(e){ return ''; } })();
+  let opps = [];
+  let filterText = '';
+  let filterStatus = '';   // chart filter: '' | '0' | '1' | '2' (statecode)
+  let filterMonth = '';    // chart filter: 'YYYY-MM' or ''
+
+  // ===== BPF & Stage discovery =====
+  async function discoverBpfs() {
+    if (!hasXrm) return [];
+    // category 4 = Business Process Flow; statecode 1 = Activated
+    const r = await Xrm.WebApi.retrieveMultipleRecords(
+      'workflow',
+      "?$select=workflowid,name,uniquename&$filter=category eq 4 and statecode eq 1 and primaryentity eq 'opportunity'&$orderby=name"
+    );
+    return (r.entities || []).map(w => ({
+      id: w.workflowid,
+      name: w.name,
+      uniquename: w.uniquename
+    }));
+  }
+
+  async function loadStages(bpfId) {
+    if (!hasXrm) return [];
+    const [r, wf] = await Promise.all([
+      Xrm.WebApi.retrieveMultipleRecords(
+        'processstage',
+        `?$select=processstageid,stagename&$filter=_processid_value eq ${bpfId}`
+      ),
+      Xrm.WebApi.retrieveRecord('workflow', bpfId, '?$select=clientdata').catch(() => null)
+    ]);
+    let stages = (r.entities || []).map(s => ({
+      id: s.processstageid,
+      name: s.stagename || '—'
+    }));
+    // Order stages by their first appearance in the BPF clientdata blob
+    if (wf && wf.clientdata) {
+      const order = {};
+      let n = 0;
+      const re = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+      let m;
+      while ((m = re.exec(wf.clientdata)) !== null) {
+        const g = m[0].toLowerCase();
+        if (!(g in order)) order[g] = n++;
+      }
+      stages = stages.slice().sort((a, b) => {
+        const ai = order[a.id.toLowerCase()];
+        const bi = order[b.id.toLowerCase()];
+        return (ai === undefined ? 1e9 : ai) - (bi === undefined ? 1e9 : bi);
+      });
+    }
+    stages.forEach((s, i) => { s.cat = i % 4; });
+    // Synthetic closed columns appended
+    stages.push({ id: 'closed-won',  name: t('stWon'),  cat: 99, closed: 'won'  });
+    stages.push({ id: 'closed-lost', name: t('stLost'), cat: 99, closed: 'lost' });
+    return stages;
+  }
+
+  // Returns { <stageIdLower>: <bpfId> } across ALL opportunity BPFs.
+  // Used to figure out which BPF actually owns the user's open opps.
+  async function loadAllStageBpfMap(bpfIds) {
+    if (!hasXrm || !bpfIds.length) return {};
+    const filter = bpfIds.map(id => `_processid_value eq ${id}`).join(' or ');
+    const r = await Xrm.WebApi.retrieveMultipleRecords(
+      'processstage',
+      `?$select=processstageid,_processid_value&$filter=${filter}`
+    );
+    const map = {};
+    for (const s of (r.entities || [])) {
+      map[(s.processstageid || '').toLowerCase()] = (s._processid_value || '').toLowerCase();
+    }
+    return map;
+  }
+
+  // For a given BPF, query its BPF *instance* entity to retrieve the active stage
+  // and instance id for every opportunity record on that flow.
+  // Returns { stageMap: {oppId:stageId}, instanceMap: {oppId:bpfInstanceId}, entityLogical }.
+  // Also populates `bpfEntityCache[bpfId]` with the resolved entity set name + PK.
+  let bpfEntityCache = {};
+  async function loadStageMapForBpf(bpf) {
+    const empty = { stageMap: {}, instanceMap: {}, entityLogical: '' };
+    if (!hasXrm || !bpf || !bpf.uniquename) return empty;
+    const entityLogical = bpf.uniquename.toLowerCase();
+    try {
+      const orgUrl = Xrm.Utility.getGlobalContext().getClientUrl();
+      // 1) resolve the BPF entity's set name (plural) + primary id attribute via metadata
+      let cached = bpfEntityCache[bpf.id];
+      if (!cached) {
+        const mdRes = await fetch(`${orgUrl}/api/data/v9.2/EntityDefinitions(LogicalName='${entityLogical}')?$select=EntitySetName,PrimaryIdAttribute`, {
+          headers: { 'Accept': 'application/json' }
+        });
+        if (!mdRes.ok) return empty;
+        const md = await mdRes.json();
+        if (!md.EntitySetName) return empty;
+        cached = { setName: md.EntitySetName, pkKey: md.PrimaryIdAttribute || `${entityLogical}id` };
+        bpfEntityCache[bpf.id] = cached;
+      }
+      const setName = cached.setName;
+      const pkKey = cached.pkKey;
+      // 2) pull all instances on this BPF, with annotations so we can find the opp lookup column
+      const r = await fetch(`${orgUrl}/api/data/v9.2/${setName}?$filter=_processid_value eq ${bpf.id}&$top=5000`, {
+        headers: {
+          'Accept': 'application/json',
+          'Prefer': 'odata.include-annotations="*"'
+        }
+      });
+      if (!r.ok) return { stageMap: {}, instanceMap: {}, entityLogical };
+      const data = await r.json();
+      const rows = data.value || [];
+      if (!rows.length) return { stageMap: {}, instanceMap: {}, entityLogical };
+      // 3) discover which `_..._value` field points to the opportunity entity
+      let oppLookupKey = null;
+      const sample = rows[0];
+      for (const k of Object.keys(sample)) {
+        if (k.startsWith('_') && k.endsWith('_value')) {
+          const ann = sample[`${k}@Microsoft.Dynamics.CRM.lookuplogicalname`];
+          if (ann === 'opportunity') { oppLookupKey = k; break; }
+        }
+      }
+      if (!oppLookupKey) return { stageMap: {}, instanceMap: {}, entityLogical };
+      // 4) build maps
+      const stageMap = {};
+      const instanceMap = {};
+      for (const inst of rows) {
+        const oppId = (inst[oppLookupKey] || '').toLowerCase();
+        const stageId = (inst._activestageid_value || '').toLowerCase();
+        const instId = (inst[pkKey] || inst.businessprocessflowinstanceid || '').toLowerCase();
+        if (oppId && stageId) stageMap[oppId] = stageId;
+        if (oppId && instId) instanceMap[oppId] = instId;
+      }
+      return { stageMap, instanceMap, entityLogical };
+    } catch (e) {
+      console.warn('loadStageMapForBpf failed for', bpf.name, e);
+      return empty;
+    }
+  }
+
+  // Probe every opportunity BPF and pick the one with the most live instances.
+  // Returns { bpfId, stageMap, instanceMap, entityLogical }.
+  async function pickBestBpf(bpfs) {
+    if (!hasXrm || !bpfs.length) return { bpfId: null, stageMap: {}, instanceMap: {}, entityLogical: '' };
+    let best = { bpfId: bpfs[0].id, stageMap: {}, instanceMap: {}, entityLogical: '', count: -1 };
+    for (const b of bpfs) {
+      const r = await loadStageMapForBpf(b);
+      const n = Object.keys(r.stageMap).length;
+      if (n > best.count) best = { bpfId: b.id, stageMap: r.stageMap, instanceMap: r.instanceMap, entityLogical: r.entityLogical, count: n };
+    }
+    return best;
+  }
+
+  // When the active BPF gets republished, opp records and instance rows can still
+  // reference processstage GUIDs from older BPF versions. Resolve those by stagename
+  // so the opportunity still lands in the matching column of the current BPF.
+  async function buildStageAliases(stages, oppStageMap, opps) {
+    if (!hasXrm) return {};
+    const known = new Set(stages.filter(s => !s.closed).map(s => s.id.toLowerCase()));
+    const unknown = new Set();
+    for (const o of opps) {
+      const sid = (o.stageId || '').toLowerCase();
+      if (sid && !sid.startsWith('closed-') && !known.has(sid)) unknown.add(sid);
+    }
+    for (const sid of Object.values(oppStageMap)) {
+      const s = (sid || '').toLowerCase();
+      if (s && !known.has(s)) unknown.add(s);
+    }
+    if (!unknown.size) return {};
+    const aliases = {};
+    const stageByName = {};
+    for (const s of stages) {
+      if (s.closed) continue;
+      stageByName[(s.name || '').toLowerCase().trim()] = s.id.toLowerCase();
+    }
+    await Promise.all([...unknown].map(async sid => {
+      try {
+        const r = await Xrm.WebApi.retrieveRecord('processstage', sid, '?$select=stagename');
+        const name = (r.stagename || '').toLowerCase().trim();
+        if (name && stageByName[name]) aliases[sid] = stageByName[name];
+      } catch (e) { /* ignore — likely the old stage record was deleted */ }
+    }));
+    return aliases;
+  }
+
+  function renderBpfPicker() {
+    const sel = document.getElementById('bpfPicker');
+    sel.innerHTML = bpfList.map(b => `<option value="${b.id}">${escapeHtml(b.name)}</option>`).join('');
+    if (currentBpfId) sel.value = currentBpfId;
+    sel.style.display = bpfList.length > 1 ? '' : 'none';
+  }
+
+  function getOppCloseDate(o) {
+    return o.actualClose || o.due || null;
+  }
+
+  function rebuildYearPicker() {
+    const sel = document.getElementById('yearPicker');
+    if (!sel) return;
+    const years = new Set();
+    for (const o of opps) {
+      const d = getOppCloseDate(o);
+      if (d) {
+        const y = new Date(d).getFullYear();
+        if (!isNaN(y)) years.add(y);
+      }
+    }
+    const sorted = [...years].sort((a, b) => b - a);
+    sel.innerHTML = `<option value="">${t('yearAll')}</option>` +
+      sorted.map(y => `<option value="${y}">${y}</option>`).join('');
+    if (filterYear && sorted.includes(parseInt(filterYear, 10))) {
+      sel.value = filterYear;
+    } else {
+      sel.value = '';
+      filterYear = '';
+    }
+  }
+
+  // ===== Data load =====
+  async function loadData() {
+    if (!hasXrm) { return mockData(); }
+    const select = [
+      'opportunityid', 'name', 'description',
+      'estimatedvalue', 'estimatedclosedate', 'actualclosedate',
+      'statecode', 'statuscode',
+      'closeprobability', 'budgetamount',
+      'need', 'decisionmaker', 'purchasetimeframe',
+      '_parentaccountid_value', '_parentcontactid_value', '_ownerid_value',
+      'stageid'
+    ].join(',');
+    const r = await Xrm.WebApi.retrieveMultipleRecords(
+      'opportunity',
+      `?$select=${select}&$expand=parentaccountid($select=name),parentcontactid($select=fullname,emailaddress1,telephone1)&$top=500`
+    );
+    return (r.entities || []).map(o => ({
+      id: o.opportunityid,
+      name: o.name,
+      description: o.description,
+      accId: o._parentaccountid_value,
+      accName: o['parentaccountid']?.name || '—',
+      contactId: o._parentcontactid_value,
+      contactName: o['parentcontactid']?.fullname || null,
+      contactEmail: o['parentcontactid']?.emailaddress1 || null,
+      contactPhone: o['parentcontactid']?.telephone1 || null,
+      value: o.estimatedvalue || 0,
+      budget: o.budgetamount,
+      prob: o.closeprobability,
+      need: o.need,
+      decisionmaker: o.decisionmaker,
+      purchasetf: o.purchasetimeframe,
+      due: o.estimatedclosedate,
+      actualClose: o.actualclosedate,
+      statecode: o.statecode,
+      statuscode: o.statuscode,
+      stageId: oppStageMap[(o.opportunityid || '').toLowerCase()] || (o.stageid || '').toLowerCase()
+    }));
+  }
+
+  // ===== Dashboard =====
+  function monthLabels() {
+    const out = [];
+    for (let i = 0; i < 12; i++) {
+      const d = new Date(2000, i, 1);
+      out.push(d.toLocaleDateString(lang, { month: 'short' }).replace('.', ''));
+    }
+    return out;
+  }
+  const MONTH_LBL = monthLabels();
+
+  function renderDashboard(filtered) {
+    const summary = document.getElementById('dashSummary');
+
+    // ---- active stage totals (for the dash header summary) ----
+    let activeVal = 0, activeCnt = 0;
+    for (const s of STAGES) {
+      if (s.closed) continue;
+      const items = filtered.filter(o => o.statecode === 0 && (stageAliases[o.stageId] || o.stageId) === s.id.toLowerCase());
+      activeVal += items.reduce((a,o) => a + (o.value||0), 0);
+      activeCnt += items.length;
+    }
+
+    // ---- by status (Open / Won / Lost) ----
+    const statusDefs = [
+      { code: 0, name: t('stOpen'), color: catColor(0) },
+      { code: 1, name: t('stWon'),  color: '#34c759' },
+      { code: 2, name: t('stLost'), color: '#E60012' }
+    ];
+    const statusGroups = statusDefs.map(s => {
+      const items = filtered.filter(o => o.statecode === s.code);
+      return { code: s.code, label: s.name, value: items.reduce((a,o)=>a+(o.value||0),0), count: items.length, color: s.color };
+    });
+
+    // ---- by month (active only) ----
+    const buckets = {};
+    for (const o of filtered) {
+      if (o.statecode !== 0 || !o.due) continue;
+      const d = new Date(o.due);
+      if (isNaN(d)) continue;
+      const k = d.getFullYear() + '-' + String(d.getMonth()).padStart(2,'0');
+      if (!buckets[k]) buckets[k] = { v: 0, c: 0 };
+      buckets[k].v += (o.value || 0);
+      buckets[k].c++;
+    }
+    const monthGroups = Object.keys(buckets).sort().map(k => {
+      const [y, m] = k.split('-');
+      return {
+        key: k,
+        label: MONTH_LBL[parseInt(m,10)] + '/' + y.slice(2),
+        value: buckets[k].v,
+        count: buckets[k].c,
+        color: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#E60012'
+      };
+    });
+
+    summary.innerHTML = `<span>${t('summaryActive')(activeCnt)}</span><span>${t('summaryPipeline')(fmt(activeVal))}</span>`;
+
+    const stVal = statusGroups.reduce((a,g) => a + g.value, 0);
+    const stCnt = statusGroups.reduce((a,g) => a + g.count, 0);
+    document.getElementById('tileDonutSum').innerHTML   = `<b>${fmtShort(stVal)}</b>`;
+    const monthCnt = monthGroups.reduce((a,g) => a + g.count, 0);
+    document.getElementById('tileLineSum').innerHTML    = t('summaryWithDate')(monthCnt);
+
+    const empty = `<div class="chart-empty">${t('noData')}</div>`;
+    document.getElementById('tileDonut').innerHTML = (stVal > 0) ? renderDonut(statusGroups, stVal, stCnt) : empty;
+    const tileLine = document.getElementById('tileLine');
+    if (monthGroups.length > 0) {
+      tileLine.innerHTML = '<div class="line-wrap"></div>';
+      drawLineInto(tileLine.querySelector('.line-wrap'), monthGroups);
+      _lastMonthGroups = monthGroups;
+    } else {
+      tileLine.innerHTML = empty;
+      _lastMonthGroups = null;
+    }
+
+    wireLineTooltip();
+    wireDonutHighlight();
+    wireChartFilters();
+    updateFilterPill();
+  }
+
+  function renderDonut(groups, totalVal, totalCnt) {
+    const R = 70, CIR = 2 * Math.PI * R;
+    let acc = 0;
+    const arcs = groups.map(g => {
+      const pct = totalVal ? g.value / totalVal : 0;
+      const len = pct * CIR;
+      const offset = -acc;
+      acc += len;
+      return { g, len, offset, pct };
+    });
+    const svgArcs = arcs.filter(a => a.len > 0).map(a => `
+      <circle class="arc${filterStatus !== '' && parseInt(filterStatus,10) === a.g.code ? ' active' : ''}"
+        data-status="${a.g.code}"
+        cx="100" cy="100" r="${R}" fill="none"
+        stroke="${a.g.color}" stroke-width="24"
+        stroke-dasharray="${a.len} ${CIR - a.len}"
+        stroke-dashoffset="${a.offset}"
+        transform="rotate(-90 100 100)">
+        <title>${a.g.label}: ${fmt(a.g.value)} (${(a.pct*100).toFixed(1)}%) \u2014 ${t('clickToOpen')}</title>
+      </circle>
+    `).join('');
+
+    const legend = groups.map(g => {
+      const pct = totalVal ? (g.value/totalVal*100).toFixed(1) : '0.0';
+      const isActive = filterStatus !== '' && parseInt(filterStatus,10) === g.code;
+      return `
+        <div class="lg-row${isActive ? ' active' : ''}" data-status="${g.code}" tabindex="0" role="button" title="${g.label}: ${fmt(g.value)} \u2014 ${g.count} \u2014 ${pct}%">
+          <span class="lg-dot" style="background:${g.color}"></span>
+          <span class="lg-name">${g.label}</span>
+          <span class="lg-val"><b>${fmtShort(g.value)}</b> \u00b7 ${g.count} \u00b7 ${pct}%</span>
+        </div>`;
+    }).join('');
+
+    return `
+      <div class="donut-wrap">
+        <svg class="donut-svg" width="160" height="160" viewBox="0 0 200 200" aria-hidden="true">
+          <circle cx="100" cy="100" r="${R}" fill="none" stroke="#f0f0f3" stroke-width="24"/>
+          ${svgArcs}
+          <text x="100" y="94"  text-anchor="middle" class="donut-center" style="font-size:14px">Total</text>
+          <text x="100" y="118" text-anchor="middle" class="donut-center-val" style="font-size:22px">${fmtShort(totalVal)}</text>
+          <text x="100" y="138" text-anchor="middle" class="donut-center" style="font-size:13px">${totalCnt}</text>
+        </svg>
+        <div class="donut-legend">${legend}</div>
+      </div>`;
+  }
+
+  function drawLineInto(wrap, groups) {
+    if (!wrap) return;
+    const W = Math.max(360, wrap.clientWidth || 600);
+    const H = Math.max(160, wrap.clientHeight || 180);
+    const padL = 64, padR = 24, padT = 44, padB = 28;
+    const innerW = Math.max(0, W - padL - padR);
+    const innerH = Math.max(0, H - padT - padB);
+    const maxV = Math.max(...groups.map(g => g.value), 1);
+    const n = groups.length;
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#E60012';
+
+    const xFor = i => {
+      if (n === 1) return padL + innerW/2;
+      // First/last points get a small inset so labels never collide with the y-axis.
+      const xMin = padL + 12;
+      const xMax = padL + innerW - 12;
+      return xMin + (i / (n - 1)) * (xMax - xMin);
+    };
+    const yFor = v => padT + innerH - (v / maxV) * innerH;
+
+    const gridY = [0, .25, .5, .75, 1].map(p => {
+      const y = padT + innerH - p * innerH;
+      const v = p * maxV;
+      return `<line class="grid" x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}"/>
+              <text class="ax-lbl" x="${padL-8}" y="${y+4}" text-anchor="end">${fmtShort(v)}</text>`;
+    }).join('');
+
+    const step = n > 18 ? 3 : (n > 12 ? 2 : 1);
+    const xLabels = groups.map((g, i) => (i % step === 0 || i === n - 1)
+      ? `<text class="ax-lbl" x="${xFor(i)}" y="${H-padB+15}" text-anchor="middle">${g.label}</text>` : ''
+    ).join('');
+
+    const points = groups.map((g, i) => [xFor(i), yFor(g.value)]);
+    const linePath = points.map((p, i) => (i === 0 ? 'M' : 'L') + p[0] + ',' + p[1]).join(' ');
+    const areaPath = linePath
+      + ` L ${points[points.length-1][0]},${padT+innerH}`
+      + ` L ${points[0][0]},${padT+innerH} Z`;
+
+    const hitW = n > 1 ? Math.max(28, innerW / n) : innerW;
+    const groupsSvg = groups.map((g, i) => {
+      const [cx, cy] = points[i];
+      const showVal = (n <= 12) || (i === 0 || i === n - 1 || g.value === maxV);
+      const valTxt = showVal ? `<text class="ln-val" x="${cx}" y="${cy - 12}" text-anchor="middle">${fmtShort(g.value)}</text>` : '';
+      const cntTxt = showVal ? `<text class="ln-cnt" x="${cx}" y="${cy + 16}" text-anchor="middle">${g.count}</text>` : '';
+      const isActive = filterMonth === g.key;
+      return `
+        <g class="ln-g${isActive ? ' active' : ''}" data-i="${i}" data-key="${g.key}" data-label="${escapeHtml(g.label)}" data-val="${g.value}" data-cnt="${g.count}" data-cx="${cx}" data-cy="${cy}">
+          <line class="ln-guide" x1="${cx}" y1="${padT}" x2="${cx}" y2="${H - padB}"/>
+          <rect class="ln-hit" x="${cx - hitW / 2}" y="${padT}" width="${hitW}" height="${innerH}"/>
+          <circle class="ln-dot" cx="${cx}" cy="${cy}" r="5" fill="${accent}" stroke="white" stroke-width="1.5"/>
+          ${valTxt}
+          ${cntTxt}
+        </g>`;
+    }).join('');
+
+    const gradId = 'lnGrad_' + Math.random().toString(36).slice(2, 8);
+    wrap.innerHTML = `
+      <svg class="line-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${accent}" stop-opacity="0.32"/>
+            <stop offset="100%" stop-color="${accent}" stop-opacity="0.02"/>
+          </linearGradient>
+        </defs>
+        ${gridY}
+        <line class="axis" x1="${padL}" y1="${padT}" x2="${padL}" y2="${H-padB}"/>
+        <line class="axis" x1="${padL}" y1="${H-padB}" x2="${W-padR}" y2="${H-padB}"/>
+        ${xLabels}
+        <path class="ln-area" d="${areaPath}" fill="url(#${gradId})"/>
+        <path class="ln-path" d="${linePath}" stroke="${accent}"/>
+        ${groupsSvg}
+      </svg>`;
+  }
+
+  // ===== Chart interactions =====
+  function getLnTipEl() {
+    let el = document.getElementById('lnTipPortal');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'lnTipPortal';
+      el.className = 'ln-tip';
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  function wireLineTooltip() {
+    const svg = document.querySelector('#tileLine .line-svg');
+    if (!svg) return;
+    const tip = getLnTipEl();
+    svg.querySelectorAll('.ln-g').forEach(g => {
+      const hit = g.querySelector('.ln-hit');
+      if (!hit) return;
+      hit.addEventListener('mouseenter', () => {
+        const label = g.getAttribute('data-label');
+        const val   = parseFloat(g.getAttribute('data-val')) || 0;
+        const cnt   = parseInt(g.getAttribute('data-cnt'), 10) || 0;
+        tip.innerHTML = `<b>${label}</b><div class="ln-tip-meta">${fmt(val)} \u00b7 ${cnt}</div>`;
+        const rect = g.querySelector('.ln-dot').getBoundingClientRect();
+        tip.style.left = (rect.left + rect.width / 2) + 'px';
+        tip.style.top  = (rect.top - 8) + 'px';
+        tip.style.transform = 'translate(-50%, -100%)';
+        tip.classList.add('show');
+      });
+      hit.addEventListener('mouseleave', () => tip.classList.remove('show'));
+    });
+  }
+
+  function wireDonutHighlight() {
+    // Cross-highlight arc <-> legend on hover by toggling [data-active] attr
+    const wrap = document.querySelector('#tileDonut .donut-wrap');
+    if (!wrap) return;
+    const sync = (status, on) => {
+      wrap.querySelectorAll(`.arc[data-status="${status}"], .lg-row[data-status="${status}"]`).forEach(el => {
+        if (on) el.setAttribute('data-active', '1');
+        else el.removeAttribute('data-active');
+      });
+    };
+    wrap.querySelectorAll('.arc[data-status], .lg-row[data-status]').forEach(el => {
+      const s = el.getAttribute('data-status');
+      el.addEventListener('mouseenter', () => sync(s, true));
+      el.addEventListener('mouseleave', () => sync(s, false));
+    });
+  }
+
+  function wireChartFilters() {
+    // Donut arcs + legend rows toggle filterStatus
+    const tileDonut = document.getElementById('tileDonut');
+    if (tileDonut) {
+      tileDonut.querySelectorAll('.lg-row[data-status], circle.arc[data-status]').forEach(el => {
+        const handler = () => {
+          const s = el.getAttribute('data-status');
+          if (s === null) return;
+          filterStatus = (filterStatus === s) ? '' : s;
+          render();
+        };
+        el.addEventListener('click', handler);
+        el.addEventListener('keydown', e => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handler(); }
+        });
+      });
+    }
+    // Line points toggle filterMonth
+    document.querySelectorAll('#tileLine .ln-g[data-key]').forEach(g => {
+      const hit = g.querySelector('.ln-hit');
+      const handler = () => {
+        const key = g.getAttribute('data-key');
+        filterMonth = (filterMonth === key) ? '' : key;
+        render();
+      };
+      if (hit) hit.addEventListener('click', handler);
+    });
+  }
+
+  function updateFilterPill() {
+    const pill = document.getElementById('clearFilters');
+    const txt  = document.getElementById('clearFiltersText');
+    if (!pill || !txt) return;
+    const parts = [];
+    if (filterStatus !== '') {
+      const s = parseInt(filterStatus, 10);
+      const lbl = s === 0 ? t('stOpen') : s === 1 ? t('stWon') : s === 2 ? t('stLost') : '';
+      if (lbl) parts.push(lbl);
+    }
+    if (filterMonth) {
+      const [y, m] = filterMonth.split('-');
+      parts.push(MONTH_LBL[parseInt(m,10)] + '/' + y.slice(2));
+    }
+    if (parts.length === 0) { pill.hidden = true; return; }
+    txt.textContent = t('clearLabel') + ': ' + parts.join(' \u00b7 ');
+    pill.hidden = false;
+  }
+
+  // remembered for resize redraw
+  let _lastMonthGroups = null;
+  let _lineResizeRaf = null;
+  window.addEventListener('resize', () => {
+    if (!_lastMonthGroups) return;
+    if (_lineResizeRaf) cancelAnimationFrame(_lineResizeRaf);
+    _lineResizeRaf = requestAnimationFrame(() => {
+      const tileLine = document.getElementById('tileLine');
+      const wrap = tileLine && tileLine.querySelector('.line-wrap');
+      if (wrap) {
+        drawLineInto(wrap, _lastMonthGroups);
+        wireLineTooltip();
+        wireChartFilters();
+      }
+    });
+  });
+
+
+  // tiny color shader (hex or var)
+  function shade(c, pct) {
+    if (!c.startsWith('#')) return c;
+    const num = parseInt(c.slice(1), 16);
+    let r = (num >> 16) + Math.round(255 * pct / 100);
+    let g = ((num >> 8) & 0xff) + Math.round(255 * pct / 100);
+    let b = (num & 0xff) + Math.round(255 * pct / 100);
+    r = Math.max(0, Math.min(255, r));
+    g = Math.max(0, Math.min(255, g));
+    b = Math.max(0, Math.min(255, b));
+    return '#' + ((r<<16)|(g<<8)|b).toString(16).padStart(6, '0');
+  }
+
+
+  // ===== Render =====
+  function render() {
+    const board = document.getElementById('board');
+    board.innerHTML = '';
+
+    const filtered = opps.filter(o => {
+      if (filterText) {
+        const q = filterText.toLowerCase();
+        if (!(o.name || '').toLowerCase().includes(q) &&
+            !(o.accName || '').toLowerCase().includes(q)) return false;
+      }
+      if (filterYear) {
+        const d = getOppCloseDate(o);
+        if (!d) return false;
+        const y = new Date(d).getFullYear();
+        if (y !== parseInt(filterYear, 10)) return false;
+      }
+      if (filterStatus !== '') {
+        if (o.statecode !== parseInt(filterStatus, 10)) return false;
+      }
+      if (filterMonth) {
+        const d = getOppCloseDate(o);
+        if (!d) return false;
+        const dt = new Date(d);
+        if (isNaN(dt)) return false;
+        const k = dt.getFullYear() + '-' + String(dt.getMonth()).padStart(2, '0');
+        if (k !== filterMonth) return false;
+      }
+      return true;
+    });
+
+    document.getElementById('stats').textContent = t('stats')(filtered.length, opps.length);
+
+    renderDashboard(filtered);
+
+    for (const stage of STAGES) {
+      const col = document.createElement('div');
+      col.className = 'col';
+      col.dataset.stageId = stage.id;
+
+      const inCol = filtered.filter(o => {
+        if (stage.closed === 'won') return o.statecode === 1;
+        if (stage.closed === 'lost') return o.statecode === 2;
+        return o.statecode === 0 && (stageAliases[o.stageId] || o.stageId) === stage.id.toLowerCase();
+      });
+
+      const totalValue = inCol.reduce((a, o) => a + (o.value || 0), 0);
+
+      col.innerHTML = `
+        <div class="col-header">
+          <span><span class="stage-cat" style="background:${catColor(stage.cat)}"></span>${escapeHtml(stage.name)}</span>
+          <span class="badge">${inCol.length}</span>
+        </div>
+        <div class="col-body" data-stage-id="${stage.id}"></div>
+      `;
+      const body = col.querySelector('.col-body');
+      if (inCol.length === 0) {
+        body.innerHTML = `<div class="empty">${t('empty')}</div>`;
+      } else {
+        for (const o of inCol) body.appendChild(renderCard(o, stage));
+      }
+      // sumário no header
+      const header = col.querySelector('.col-header');
+      const sumEl = document.createElement('div');
+      sumEl.style.cssText = 'font-size:14px;font-weight:700;color:var(--tm-red);padding:2px 12px 8px;letter-spacing:.2px';
+      sumEl.textContent = fmt(totalValue);
+      col.insertBefore(sumEl, body);
+
+      board.appendChild(col);
+      attachDnD(body);
+    }
+  }
+
+  function renderCard(o, stage) {
+    const div = document.createElement('div');
+    div.className = `card cat-${stage.cat}`;
+    div.draggable = stage.closed ? false : true;
+    div.dataset.oppId = o.id;
+
+    const dueStr = fmtDate(o.due);
+    const tag = o.statuscode === 2
+      ? `<span class="tag onhold">${t('stHold')}</span>`
+      : (o.statecode === 1 ? `<span class="tag" style="background:#d1f5dd;color:#1a7e2a">${t('stWon')}</span>`
+         : (o.statecode === 2 ? `<span class="tag" style="background:#ffd6d8;color:#a30013">${t('stLost')}</span>`
+         : ''));
+
+    div.innerHTML = `
+      <div class="name">${escapeHtml(o.name || '—')}</div>
+      <div class="acc">${escapeHtml(o.accName || '—')}</div>
+      <div class="row">
+        <span class="val">${fmt(o.value)}</span>
+        <span class="due">${dueStr}</span>
+      </div>
+      ${tag}
+      ${stage.closed ? '' : `
+        <div class="card-actions">
+          <button class="btn-win" data-action="win">${t('win')}</button>
+          <button class="btn-lose" data-action="lose">${t('lose')}</button>
+        </div>
+      `}
+    `;
+
+    div.addEventListener('dragstart', e => {
+      div.classList.add('dragging');
+      e.dataTransfer.setData('text/plain', JSON.stringify({ oppId: o.id, fromStage: stage.id }));
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    div.addEventListener('dragend', () => div.classList.remove('dragging'));
+
+    div.querySelectorAll('button[data-action]').forEach(btn => {
+      btn.addEventListener('click', async e => {
+        e.stopPropagation();
+        const action = btn.dataset.action;
+        try {
+          if (action === 'win') await closeOpp(o, 'win');
+          else await closeOpp(o, 'lose');
+          toast(action === 'win' ? t('winSuccess') : t('loseSuccess'));
+          await refresh();
+        } catch (err) {
+          toast((err.message || err), true);
+        }
+      });
+    });
+
+    // ===== Hover preview (>2s) + click → side panel =====
+    let hoverTimer = null;
+    div.addEventListener('mouseenter', e => {
+      hoverTimer = setTimeout(() => showHoverPop(o, e), 2000);
+    });
+    div.addEventListener('mousemove', e => {
+      // mantém posição atualizada apenas enquanto o popup ainda não apareceu
+      if (hoverTimer) {
+        clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(() => showHoverPop(o, e), 2000);
+      }
+    });
+    div.addEventListener('mouseleave', () => {
+      if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = null; }
+      hideHoverPop();
+    });
+    div.addEventListener('click', e => {
+      // ignorar clicks nos botões de ação
+      if (e.target.closest('button[data-action]')) return;
+      e.stopPropagation();
+      hideHoverPop();
+      openSidePanel(o);
+    });
+
+    return div;
+  }
+
+  function attachDnD(body) {
+    body.addEventListener('dragover', e => {
+      e.preventDefault();
+      body.classList.add('drag-over');
+    });
+    body.addEventListener('dragleave', () => body.classList.remove('drag-over'));
+    body.addEventListener('drop', async e => {
+      e.preventDefault();
+      body.classList.remove('drag-over');
+      const data = JSON.parse(e.dataTransfer.getData('text/plain') || '{}');
+      const targetStageId = body.dataset.stageId;
+      if (!data.oppId || !targetStageId || data.fromStage === targetStageId) return;
+
+      const targetStage = stageById[targetStageId.toLowerCase()];
+      const opp = opps.find(o => o.id === data.oppId);
+      if (!opp) return;
+
+      try {
+        if (targetStage.closed === 'won') {
+          await closeOpp(opp, 'win', targetStageId);
+          toast(t('winSuccess'));
+        } else if (targetStage.closed === 'lost') {
+          await closeOpp(opp, 'lose', targetStageId);
+          toast(t('loseSuccess'));
+        } else {
+          await moveStage(opp, targetStageId);
+          toast(t('stageMoved'));
+        }
+        await refresh();
+      } catch (err) {
+        toast((err.message || err), true);
+      }
+    });
+  }
+
+  // ===== Mutations =====
+  async function fetchInstanceIdForOpp(oppId) {
+    // Fallback: query the BPF entity for a single opportunity to retrieve its instance id.
+    if (!hasXrm || !currentBpfId || !currentBpfEntity) return null;
+    const bpf = bpfList.find(b => b.id === currentBpfId);
+    if (!bpf) return null;
+    try {
+      const orgUrl = Xrm.Utility.getGlobalContext().getClientUrl();
+      const cached = bpfEntityCache[bpf.id];
+      if (!cached || !cached.setName) return null;
+      const r = await fetch(`${orgUrl}/api/data/v9.2/${cached.setName}?$filter=_processid_value eq ${bpf.id}&$top=5000`, {
+        headers: { 'Accept': 'application/json', 'Prefer': 'odata.include-annotations="*"' }
+      });
+      if (!r.ok) return null;
+      const data = await r.json();
+      const rows = data.value || [];
+      if (!rows.length) return null;
+      let oppLookupKey = null;
+      const sample = rows[0];
+      for (const k of Object.keys(sample)) {
+        if (k.startsWith('_') && k.endsWith('_value')) {
+          const ann = sample[`${k}@Microsoft.Dynamics.CRM.lookuplogicalname`];
+          if (ann === 'opportunity') { oppLookupKey = k; break; }
+        }
+      }
+      if (!oppLookupKey) return null;
+      const target = (oppId || '').toLowerCase();
+      for (const inst of rows) {
+        if ((inst[oppLookupKey] || '').toLowerCase() === target) {
+          return (inst[cached.pkKey] || inst.businessprocessflowinstanceid || '').toLowerCase() || null;
+        }
+      }
+      return null;
+    } catch (e) {
+      console.warn('fetchInstanceIdForOpp failed', e);
+      return null;
+    }
+  }
+
+  async function moveStage(opp, newStageId) {
+    if (!hasXrm) { opp.stageId = newStageId.toLowerCase(); return; }
+    if (!newStageId || newStageId.startsWith('closed-')) {
+      // synthetic stage id; nothing to update on the BPF instance
+      return;
+    }
+    const oppIdLc = (opp.id || '').toLowerCase();
+    let instanceId = oppInstanceMap[oppIdLc];
+    if (!instanceId) {
+      // refresh the maps once and retry
+      instanceId = await fetchInstanceIdForOpp(oppIdLc);
+      if (instanceId) oppInstanceMap[oppIdLc] = instanceId;
+    }
+    if (!instanceId || !currentBpfEntity) {
+      throw new Error(t('moveStageError') + ' (no active BPF instance for this opportunity — open the record once on this BPF, then retry).');
+    }
+    await Xrm.WebApi.updateRecord(currentBpfEntity, instanceId, {
+      'activestageid@odata.bind': `/processstages(${newStageId})`
+    });
+    opp.stageId = newStageId.toLowerCase();
+    oppStageMap[oppIdLc] = newStageId.toLowerCase();
+  }
+
+  async function closeOpp(opp, type, stageId) {
+    if (!hasXrm) {
+      if (type === 'win') { opp.statecode = 1; opp.statuscode = 3; }
+      else { opp.statecode = 2; opp.statuscode = 4; }
+      return;
+    }
+    if (stageId && !String(stageId).startsWith('closed-')) await moveStage(opp, stageId);
+
+    const action = {
+      Status: type === 'win' ? 3 : 4,
+      OpportunityClose: {
+        '@odata.type': 'Microsoft.Dynamics.CRM.opportunityclose',
+        subject: type === 'win' ? t('winSuccess') : t('loseSuccess'),
+        'opportunityid@odata.bind': `/opportunities(${opp.id})`,
+        actualrevenue: type === 'win' ? (opp.value || 0) : 0,
+        actualend: new Date().toISOString()
+      },
+      getMetadata: function () {
+        return {
+          boundParameter: null,
+          parameterTypes: {
+            Status: { typeName: 'Edm.Int32', structuralProperty: 1 },
+            OpportunityClose: { typeName: 'mscrm.opportunityclose', structuralProperty: 5 }
+          },
+          operationType: 0,
+          operationName: type === 'win' ? 'WinOpportunity' : 'LoseOpportunity'
+        };
+      }
+    };
+    await Xrm.WebApi.execute(action);
+  }
+
+  // ===== Helpers =====
+  function catColor(c) {
+    const k = ['--c0','--c1','--c2','--c3'][c] || '--c0';
+    return getComputedStyle(document.documentElement).getPropertyValue(k).trim() || '#999';
+  }
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, c =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function toast(msg, isErr) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.toggle('error', !!isErr);
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  // ===== Option-set labels (i18n via t()) =====
+  const TIMEFRAME_LBL = () => ({ 0: t('tfImmediate'), 1: t('tfThisQuarter'), 2: t('tfThisYear'), 3: t('tfUndecided') });
+  const NEED_LBL      = () => ({ 0: t('needMustHave'), 1: t('needShould'), 2: t('needGood'), 3: t('needNo') });
+
+  function statusPill(o) {
+    if (o.statecode === 1) return `<span class="pill s-won">${t('stWon')}</span>`;
+    if (o.statecode === 2) return `<span class="pill s-lost">${t('stLost')}</span>`;
+    if (o.statuscode === 2) return `<span class="pill s-hold">${t('stHold')}</span>`;
+    return `<span class="pill s-open">${t('stOpen')}</span>`;
+  }
+
+  function stageNameOf(o) {
+    const s = stageById[(o.stageId || '').toLowerCase()];
+    return s ? s.name : '—';
+  }
+
+  // ===== Hover popup =====
+  let _hoverHideT = null;
+  function showHoverPop(o, evt) {
+    const pop = document.getElementById('hoverPop');
+    const dueStr = fmtDate(o.due);
+    const probPct = (o.prob != null) ? Math.max(0, Math.min(100, Number(o.prob))) : null;
+    const tf = TIMEFRAME_LBL();
+    const nd = NEED_LBL();
+    pop.innerHTML = `
+      <div class="hp-title" data-act="open">${escapeHtml(o.name || '—')}</div>
+      <div class="hp-acc">${escapeHtml(o.accName || '—')}</div>
+      <div class="hp-grid">
+        <span class="k">${t('hpEstValue')}</span><span class="v">${fmt(o.value)}</span>
+        <span class="k">${t('hpBudget')}</span><span class="v">${o.budget ? fmt(o.budget) : '—'}</span>
+        <span class="k">${t('hpStage')}</span><span class="v">${escapeHtml(stageNameOf(o))}</span>
+        <span class="k">${t('hpStatus')}</span><span class="v">${statusPill(o)}</span>
+        <span class="k">${t('hpCloseDate')}</span><span class="v">${dueStr}</span>
+        <span class="k">${t('hpTimeframe')}</span><span class="v">${tf[o.purchasetf] || '—'}</span>
+        <span class="k">${t('hpNeed')}</span><span class="v">${nd[o.need] || '—'}</span>
+        <span class="k">${t('hpDecisionMaker')}</span><span class="v">${o.decisionmaker == null ? '—' : (o.decisionmaker ? t('yes') : t('no'))}</span>
+        ${o.contactName ? `<span class="k">${t('hpContact')}</span><span class="v">${escapeHtml(o.contactName)}</span>` : ''}
+      </div>
+      ${probPct != null ? `
+        <div style="margin-top:8px">
+          <div style="display:flex;justify-content:space-between;font-size:11px"><span class="k" style="color:var(--tm-gray)">${t('hpProbability')}</span><span class="v" style="font-weight:600">${probPct}%</span></div>
+          <div class="hp-bar"><div style="width:${probPct}%"></div></div>
+        </div>` : ''}
+      ${o.description ? `<div class="hp-foot" style="display:block;color:var(--tm-dark);font-style:italic">"${escapeHtml(String(o.description).slice(0, 160))}${o.description.length > 160 ? '…' : ''}"</div>` : ''}
+      <div class="hp-foot"><span>${t('clickToOpen')}</span><span data-act="open" style="color:var(--tm-blue);cursor:pointer">${t('open')} →</span></div>
+    `;
+
+    // posicionar perto do cursor sem sair da tela
+    pop.style.display = 'block';
+    pop.style.left = '0px'; pop.style.top = '0px';
+    requestAnimationFrame(() => {
+      const w = pop.offsetWidth, h = pop.offsetHeight;
+      const pad = 12;
+      let x = evt.clientX + 16, y = evt.clientY + 16;
+      if (x + w + pad > window.innerWidth)  x = evt.clientX - w - 16;
+      if (y + h + pad > window.innerHeight) y = window.innerHeight - h - pad;
+      if (x < pad) x = pad;
+      if (y < pad) y = pad;
+      pop.style.left = x + 'px';
+      pop.style.top  = y + 'px';
+      pop.classList.add('show');
+    });
+
+    pop.onmouseenter = () => { if (_hoverHideT) { clearTimeout(_hoverHideT); _hoverHideT = null; } };
+    pop.onmouseleave = () => hideHoverPop();
+    pop.onclick = (e) => {
+      if (e.target.closest('[data-act="open"]')) {
+        hideHoverPop();
+        openSidePanel(o);
+      }
+    };
+  }
+  function hideHoverPop() {
+    const pop = document.getElementById('hoverPop');
+    pop.classList.remove('show');
+    if (_hoverHideT) clearTimeout(_hoverHideT);
+    _hoverHideT = setTimeout(() => { pop.style.display = 'none'; }, 180);
+  }
+
+  // ===== Side panel =====
+  let _spOpp = null;
+  async function openSidePanel(o) {
+    _spOpp = o;
+    const panel = document.getElementById('sidePanel');
+    document.getElementById('spTitle').textContent = o.name || '—';
+    document.getElementById('spBody').innerHTML = renderSideBody(o, /*loading*/ true);
+    panel.classList.add('open');
+    panel.setAttribute('aria-hidden', 'false');
+
+    let owner = null, accDetail = null;
+    if (hasXrm) {
+      try {
+        const opR = await Xrm.WebApi.retrieveRecord('opportunity', o.id,
+          '?$select=opportunityid,createdon,modifiedon,_ownerid_value&$expand=owninguser($select=fullname)');
+        owner = opR.owninguser?.fullname || null;
+        o._createdon = opR.createdon;
+        o._modifiedon = opR.modifiedon;
+      } catch (_) {}
+      if (o.accId) {
+        try {
+          accDetail = await Xrm.WebApi.retrieveRecord('account', o.accId,
+            '?$select=name,telephone1,websiteurl,address1_city,address1_stateorprovince,industrycode,revenue');
+        } catch (_) {}
+      }
+    }
+    if (_spOpp && _spOpp.id === o.id) {
+      o._owner = owner;
+      o._account = accDetail;
+      document.getElementById('spBody').innerHTML = renderSideBody(o, false);
+      wireSideBodyLinks();
+    }
+  }
+
+  function renderSideBody(o, loading) {
+    const dueStr = fmtDate(o.due);
+    const probPct = (o.prob != null) ? Math.max(0, Math.min(100, Number(o.prob))) : null;
+    const acc = o._account || {};
+    const tf = TIMEFRAME_LBL();
+    const nd = NEED_LBL();
+    return `
+      <div class="sec">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span class="big-val">${fmt(o.value)}</span>
+          ${statusPill(o)}
+        </div>
+        <div style="font-size:11px;color:var(--tm-gray)">
+          ${escapeHtml(stageNameOf(o))}
+        </div>
+        ${probPct != null ? `
+          <div style="margin-top:10px">
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--tm-gray)">
+              <span>${t('hpProbability')}</span><span style="color:var(--tm-dark);font-weight:600">${probPct}%</span>
+            </div>
+            <div class="prog"><div style="width:${probPct}%"></div></div>
+          </div>` : ''}
+      </div>
+
+      <div class="sec">
+        <h3>${t('sectionPipelineData')}</h3>
+        <div class="row"><span class="k">${t('hpBudget')}</span><span class="v">${o.budget ? fmt(o.budget) : '—'}</span></div>
+        <div class="row"><span class="k">${t('closeDateLong')}</span><span class="v">${dueStr}</span></div>
+        <div class="row"><span class="k">${t('hpTimeframe')}</span><span class="v">${tf[o.purchasetf] || '—'}</span></div>
+        <div class="row"><span class="k">${t('hpNeed')}</span><span class="v">${nd[o.need] || '—'}</span></div>
+        <div class="row"><span class="k">${t('hpDecisionMaker')}</span><span class="v">${o.decisionmaker == null ? '—' : (o.decisionmaker ? t('yes') : t('no'))}</span></div>
+      </div>
+
+      <div class="sec">
+        <h3>${t('sectionAccountContact')}</h3>
+        <div class="row"><span class="k">${t('account')}</span><span class="v">${o.accId ? `<a class="lnk" data-act="open-account">${escapeHtml(o.accName)}</a>` : escapeHtml(o.accName || '—')}</span></div>
+        ${acc.address1_city ? `<div class="row"><span class="k">${t('city')}</span><span class="v">${escapeHtml(acc.address1_city)}${acc.address1_stateorprovince ? '/' + escapeHtml(acc.address1_stateorprovince) : ''}</span></div>` : ''}
+        ${acc.telephone1 ? `<div class="row"><span class="k">${t('accountPhone')}</span><span class="v">${escapeHtml(acc.telephone1)}</span></div>` : ''}
+        ${acc.websiteurl ? `<div class="row"><span class="k">${t('website')}</span><span class="v">${escapeHtml(acc.websiteurl)}</span></div>` : ''}
+        ${o.contactName ? `<div class="row"><span class="k">${t('primaryContact')}</span><span class="v">${o.contactId ? `<a class="lnk" data-act="open-contact">${escapeHtml(o.contactName)}</a>` : escapeHtml(o.contactName)}</span></div>` : ''}
+        ${o.contactEmail ? `<div class="row"><span class="k">${t('email')}</span><span class="v">${escapeHtml(o.contactEmail)}</span></div>` : ''}
+        ${o.contactPhone ? `<div class="row"><span class="k">${t('phone')}</span><span class="v">${escapeHtml(o.contactPhone)}</span></div>` : ''}
+      </div>
+
+      ${o.description ? `
+      <div class="sec">
+        <h3>${t('sectionDescription')}</h3>
+        <div style="font-style:italic;color:var(--tm-dark);font-size:12.5px;line-height:1.4">"${escapeHtml(o.description)}"</div>
+      </div>` : ''}
+
+      <div class="sec">
+        <h3>${t('sectionAudit')}</h3>
+        <div class="row"><span class="k">${t('owner')}</span><span class="v">${loading ? '<span class="skel">…</span>' : escapeHtml(o._owner || '—')}</span></div>
+        <div class="row"><span class="k">${t('createdOn')}</span><span class="v">${loading ? '<span class="skel">…</span>' : fmtDate(o._createdon)}</span></div>
+        <div class="row"><span class="k">${t('modifiedOn')}</span><span class="v">${loading ? '<span class="skel">…</span>' : fmtDate(o._modifiedon)}</span></div>
+      </div>
+    `;
+  }
+
+  function wireSideBodyLinks() {
+    const body = document.getElementById('spBody');
+    body.querySelectorAll('[data-act="open-account"]').forEach(a => {
+      a.addEventListener('click', () => expandRecord('account', _spOpp?.accId));
+    });
+    body.querySelectorAll('[data-act="open-contact"]').forEach(a => {
+      a.addEventListener('click', () => expandRecord('contact', _spOpp?.contactId));
+    });
+  }
+
+  function closeSidePanel() {
+    const panel = document.getElementById('sidePanel');
+    panel.classList.remove('open');
+    panel.setAttribute('aria-hidden', 'true');
+    _spOpp = null;
+  }
+
+  function expandRecord(entityName, id) {
+    if (!id) return;
+    if (hasXrm && Xrm.Navigation) {
+      Xrm.Navigation.openForm({ entityName, entityId: id });
+    } else {
+      window.open(`#/${entityName}/${id}`, '_blank');
+    }
+  }
+
+  document.getElementById('spClose').addEventListener('click', closeSidePanel);
+  document.getElementById('spExpand').addEventListener('click', () => {
+    if (_spOpp) expandRecord('opportunity', _spOpp.id);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeSidePanel();
+  });
+
+  async function refresh() {
+    try {
+      if (hasXrm && bpfList.length === 0) {
+        bpfList = await discoverBpfs();
+        if (bpfList.length === 0) {
+          document.getElementById('board').innerHTML =
+            `<div class="loading" style="color:var(--tm-red)"><b>${t('noBpfTitle')}</b><br><span style="font-size:12px;color:var(--tm-gray)">${t('noBpfHint')}</span></div>`;
+          return;
+        }
+        const stored = (() => { try { return localStorage.getItem('oppkanban_bpf'); } catch(e) { return null; } })();
+        if (stored && bpfList.find(b => b.id === stored)) {
+          currentBpfId = stored;
+          const bpf = bpfList.find(b => b.id === stored);
+          const r = await loadStageMapForBpf(bpf);
+          oppStageMap = r.stageMap;
+          oppInstanceMap = r.instanceMap;
+          currentBpfEntity = r.entityLogical;
+        } else {
+          // Auto-pick the BPF that owns the most live opportunity instances
+          const best = await pickBestBpf(bpfList);
+          currentBpfId = best.bpfId || bpfList[0].id;
+          oppStageMap = best.stageMap || {};
+          oppInstanceMap = best.instanceMap || {};
+          currentBpfEntity = best.entityLogical || '';
+        }
+        renderBpfPicker();
+      }
+      if (hasXrm && currentBpfId && STAGES.length === 0) {
+        STAGES = await loadStages(currentBpfId);
+        stageById = Object.fromEntries(STAGES.map(s => [s.id.toLowerCase(), s]));
+      }
+      if (!hasXrm && STAGES.length === 0) {
+        // mock fallback stages
+        STAGES = [
+          { id: 'stage-1', name: 'Qualify',  cat: 0 },
+          { id: 'stage-2', name: 'Develop',  cat: 1 },
+          { id: 'stage-3', name: 'Propose',  cat: 2 },
+          { id: 'stage-4', name: 'Close',    cat: 3 },
+          { id: 'closed-won',  name: t('stWon'),  cat: 99, closed: 'won'  },
+          { id: 'closed-lost', name: t('stLost'), cat: 99, closed: 'lost' }
+        ];
+        stageById = Object.fromEntries(STAGES.map(s => [s.id.toLowerCase(), s]));
+      }
+      opps = await loadData();
+      stageAliases = await buildStageAliases(STAGES, oppStageMap, opps);
+      rebuildYearPicker();
+      render();
+    } catch (e) {
+      console.error(e);
+      document.getElementById('board').innerHTML =
+        `<div class="loading" style="color:var(--tm-red)">${t('loadError')}${escapeHtml(e.message || String(e))}</div>`;
+    }
+  }
+
+  // ===== Mock =====
+  function mockData() {
+    const segs = ['Acme Corporation', 'Northwind Traders', 'Contoso Ltd', 'Fabrikam Inc'];
+    const titles = ['Annual contract renewal', 'New deployment', 'Expansion proposal', 'Strategic partnership'];
+    const out = [];
+    let i = 0;
+    for (const s of STAGES) {
+      const n = s.closed ? 5 : Math.floor(Math.random() * 6) + 4;
+      for (let k = 0; k < n; k++) {
+        out.push({
+          id: `mock-${i++}`, name: `${titles[i % titles.length]} (OPP-${String(i).padStart(3, '0')})`,
+          accId: `mock-acc-${i % segs.length}`,
+          accName: segs[i % segs.length], value: 5000 + Math.floor(Math.random() * 200000),
+          budget: 4000 + Math.floor(Math.random() * 180000),
+          prob: [15, 25, 40, 55, 70, 80][i % 6],
+          description: 'Mock opportunity for preview.',
+          need: i % 4, decisionmaker: i % 2 === 0, purchasetf: i % 4,
+          contactName: 'Jane Doe', contactEmail: 'jane@example.com', contactPhone: '+1 (555) 100-2000',
+          due: new Date(Date.now() + i * 86400000 * 3).toISOString(),
+          statecode: s.closed === 'won' ? 1 : (s.closed === 'lost' ? 2 : 0),
+          statuscode: s.closed === 'won' ? 3 : (s.closed === 'lost' ? 4 : (Math.random() < 0.1 ? 2 : 1)),
+          stageId: s.id.toLowerCase()
+        });
+      }
+    }
+    return out;
+  }
+
+  document.getElementById('search').addEventListener('input', e => { filterText = e.target.value; render(); });
+  document.getElementById('refresh').addEventListener('click', refresh);
+  document.getElementById('clearFilters').addEventListener('click', () => {
+    filterStatus = ''; filterMonth = '';
+    render();
+  });
+  document.getElementById('bpfPicker').addEventListener('change', async e => {
+    currentBpfId = e.target.value;
+    try { localStorage.setItem('oppkanban_bpf', currentBpfId); } catch(_) {}
+    STAGES = []; // force reload of stages on refresh
+    if (hasXrm) {
+      const bpf = bpfList.find(b => b.id === currentBpfId);
+      STAGES = await loadStages(currentBpfId);
+      stageById = Object.fromEntries(STAGES.map(s => [s.id.toLowerCase(), s]));
+      if (bpf) {
+        const r = await loadStageMapForBpf(bpf);
+        oppStageMap = r.stageMap;
+        oppInstanceMap = r.instanceMap;
+        currentBpfEntity = r.entityLogical;
+      } else {
+        oppStageMap = {}; oppInstanceMap = {}; currentBpfEntity = '';
+      }
+      opps = await loadData();
+      stageAliases = await buildStageAliases(STAGES, oppStageMap, opps);
+      rebuildYearPicker();
+    }
+    render();
+  });
+  document.getElementById('yearPicker').addEventListener('change', e => {
+    filterYear = e.target.value || '';
+    try { localStorage.setItem('oppkanban_year', filterYear); } catch(_) {}
+    render();
+  });
+
+  // ===== Dashboard handlers =====
+  document.getElementById('dashToggle').addEventListener('click', () => {
+    const d = document.getElementById('dashboard');
+    d.classList.toggle('collapsed');
+    const collapsed = d.classList.contains('collapsed');
+    document.getElementById('dashToggle').textContent = collapsed ? '▸' : '▾';
+    try { localStorage.setItem('oppkanban_dash_collapsed', collapsed ? '1' : '0'); } catch(e){}
+  });
+  try {
+    // Default: collapsed. Only expand when user has explicitly set '0'.
+    const dashPref = localStorage.getItem('oppkanban_dash_collapsed');
+    if (dashPref !== '0') {
+      document.getElementById('dashboard').classList.add('collapsed');
+      document.getElementById('dashToggle').textContent = '▸';
+    }
+  } catch(e){
+    document.getElementById('dashboard').classList.add('collapsed');
+    document.getElementById('dashToggle').textContent = '▸';
+  }
+
+  // ===== Theme picker =====
+  const THEMES = {
+    'default':  { name: t('themeDefault'), colors: ['#0078d4','#243a5e','#008272','#ffaa44','#0078d4'] },
+    'sales':    { name: t('themeSales'),   colors: ['#0078d4','#243a5e','#008272','#ffaa44','#b4009e'] },
+    'service':  { name: t('themeService'), colors: ['#5c2d91','#0078d4','#498205','#ca5010','#e3008c'] },
+    'modern':   { name: t('themeModern'),  colors: ['#4f6bed','#2aa499','#f7630c','#d13438','#5d5a58'] }
+  };
+  const THEME_KEY = 'oppkanban_theme';
+
+  function loadTheme() {
+    try {
+      const raw = localStorage.getItem(THEME_KEY);
+      if (!raw) return { id: 'default', colors: THEMES.default.colors.slice() };
+      const t2 = JSON.parse(raw);
+      if (t2 && Array.isArray(t2.colors) && t2.colors.length === 5) return t2;
+    } catch(e){}
+    return { id: 'default', colors: THEMES.default.colors.slice() };
+  }
+  function applyTheme(theme) {
+    const root = document.documentElement.style;
+    for (let i = 0; i < 5; i++) root.setProperty('--c' + i, theme.colors[i]);
+    root.setProperty('--accent', theme.colors[4]);
+    if (typeof opps !== 'undefined' && opps.length) render();
+  }
+  function saveTheme(theme) {
+    try { localStorage.setItem(THEME_KEY, JSON.stringify(theme)); } catch(e){}
+  }
+  let currentTheme = loadTheme();
+  applyTheme(currentTheme);
+
+  function renderThemeList() {
+    const list = document.getElementById('themeList');
+    list.innerHTML = Object.entries(THEMES).map(([id, t]) => `
+      <div class="theme-item ${currentTheme.id === id ? 'active' : ''}" data-theme="${id}">
+        <span class="tn">${t.name}</span>
+        <span class="swatches">
+          ${t.colors.map(c => `<span class="sw" style="background:${c}"></span>`).join('')}
+        </span>
+        <span class="check">✓</span>
+      </div>
+    `).join('');
+    list.querySelectorAll('.theme-item').forEach(el => {
+      el.addEventListener('click', () => {
+        const id = el.dataset.theme;
+        currentTheme = { id, colors: THEMES[id].colors.slice() };
+        syncCustomInputs();
+        applyTheme(currentTheme);
+        renderThemeList();
+      });
+    });
+  }
+  function syncCustomInputs() {
+    for (let i = 0; i < 5; i++) {
+      document.getElementById('cc' + i).value  = currentTheme.colors[i];
+      document.getElementById('cc' + i + 'h').value = currentTheme.colors[i].toUpperCase();
+    }
+  }
+  for (let i = 0; i < 5; i++) {
+    const cp = document.getElementById('cc' + i);
+    const hx = document.getElementById('cc' + i + 'h');
+    cp.addEventListener('input', e => {
+      currentTheme = { id: 'custom', colors: currentTheme.colors.slice() };
+      currentTheme.colors[i] = e.target.value;
+      hx.value = e.target.value.toUpperCase();
+      applyTheme(currentTheme);
+      renderThemeList();
+    });
+    hx.addEventListener('change', e => {
+      const v = e.target.value.trim();
+      if (/^#[0-9a-f]{6}$/i.test(v)) {
+        currentTheme = { id: 'custom', colors: currentTheme.colors.slice() };
+        currentTheme.colors[i] = v;
+        cp.value = v;
+        applyTheme(currentTheme);
+        renderThemeList();
+      }
+    });
+  }
+
+  function openThemePop() {
+    syncCustomInputs();
+    renderThemeList();
+    document.getElementById('themePop').classList.add('open');
+    document.getElementById('themePopOverlay').classList.add('open');
+  }
+  function closeThemePop() {
+    document.getElementById('themePop').classList.remove('open');
+    document.getElementById('themePopOverlay').classList.remove('open');
+  }
+  document.getElementById('themeBtn').addEventListener('click', openThemePop);
+  document.getElementById('themePopOverlay').addEventListener('click', closeThemePop);
+  document.getElementById('themeCancel').addEventListener('click', () => {
+    currentTheme = loadTheme();
+    applyTheme(currentTheme);
+    closeThemePop();
+  });
+  document.getElementById('themeSave').addEventListener('click', () => {
+    saveTheme(currentTheme);
+    closeThemePop();
+    toast(t('paletteSaved'));
+  });
+
+  // Detect org name + currency for subtitle
+  if (hasXrm) {
+    try {
+      const ctx = Xrm.Utility.getGlobalContext();
+      const orgName = ctx?.organizationSettings?.organizationName || ctx?.getClientUrl?.()?.replace(/^https?:\/\//, '').split('.')[0] || '';
+      if (orgName) document.getElementById('subtitle').textContent = t('subtitle')(orgName);
+    } catch(_) {}
+  }
+
+  refresh();
+})();
+</script>
+</body>
+</html>

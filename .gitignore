@@ -1,0 +1,28 @@
+# Secrets / local config
+.msal-cache.json
+config.json
+*.env
+*.pem
+*.key
+
+# Node / build
+node_modules/
+package.json
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Deployment & dev helpers (not shipped)
+deploy.js
+client.js
+verify-deploy.js
+config.example.json
+test-connection.js
+deploy-log.txt
+deploy-result.txt
+*.log
+
+# Editor / OS
+.vscode/
+.DS_Store
+Thumbs.db
