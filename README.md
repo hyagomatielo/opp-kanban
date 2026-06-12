@@ -14,6 +14,18 @@ Single-file HTML web resource, no build step, no custom fields, works in any ten
 - Built-in **mini-dashboard**: Funnel by Stage, By Status, By Close Month — with editable color palette.
 - Uses **only standard Opportunity fields** (`name`, `estimatedvalue`, `estimatedclosedate`, `closeprobability`, `budgetamount`, `need`, `decisionmaker`, `purchasetimeframe`, `description`, `parentaccountid`, `parentcontactid`, `stageid`, …). No custom fields required.
 
+## Screenshots
+
+### Board with built-in mini-dashboard (Pipeline Distribution)
+Funnel by close month and donut by status. Charts can be collapsed.
+
+![Opportunity Kanban — pipeline distribution dashboard](img/01-board-with-dashboard.png)
+
+### Card side panel — full opportunity context
+Click a card to open the side panel: amount, probability, pipeline fields, account & primary contact, description, audit info.
+
+![Opportunity Kanban — card side panel](img/02-board-with-side-panel.png)
+
 ## Requirements
 
 - A Dynamics 365 / Dataverse environment with **Opportunity** enabled and at least one **Business Process Flow** activated on it.
